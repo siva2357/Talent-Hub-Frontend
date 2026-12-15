@@ -31,188 +31,276 @@
       }
     </div>
 
-    <!-- Large Devices: Table View (>= 992px) -->
-    <div class="d-none d-lg-block">
-      <app-table [columns]="columns" [data]="contractEarnings" [loading]="loading"></app-table>
-    </div>
+    <!-- Main 2-Column Split: Contract Earnings Cards (col-7) + AI Earnings Target & Metrics (col-5) -->
+    <div class="row g-4 align-items-start">
 
-    <!-- Small & Medium Devices: Card List View (< 992px) -->
-    <div class="d-lg-none">
-      @if (loading) {
-      <div class="text-center py-4 text-muted small">Loading financial records...</div>
-      } @else if (!contractEarnings || contractEarnings.length === 0) {
-      <div class="text-center py-4 text-muted small">No contract earnings found.</div>
-      } @else {
-      <div class="d-flex flex-column gap-3">
-        @for (row of contractEarnings; track row._id || row.contractId || $index) {
-        <div class="finance-mobile-card border rounded-3 p-3 bg-white shadow-sm">
-          <!-- Card Header: Title + Status (Dropdown removed as requested) -->
-          <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
-            <div class="min-w-0">
-              <h3 class="fs-6 fw-bold text-dark mb-1 text-truncate">{{ row.title || row.contractTitle }}</h3>
-              <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="badge bg-light text-secondary border fw-medium" style="font-size: 11px;">
-                  {{ row.type || 'Fixed Price' }}
-                </span>
-                <span class="text-muted" style="font-size: 11px;">
-                  <i class="bi bi-calendar3 me-1"></i>
-                  {{ (row.lastPaymentDate || row.startDate || row.date || row.createdAt) | date:'mediumDate' }}
-                </span>
-              </div>
-            </div>
-
-            <div class="d-flex align-items-center flex-shrink-0">
-              <app-badge appearance="subtle" [label]="(row.status | titlecase) || ''"
-                [variant]="(row.status?.toLowerCase() === 'completed') ? 'success' : ((row.status?.toLowerCase() === 'ongoing' || row.status?.toLowerCase() === 'in-progress' || row.status?.toLowerCase() === 'active') ? 'primary' : 'warning')">
-              </app-badge>
-            </div>
+      <!-- Left Column (col-7): Contract Earnings List of Cards -->
+      <div class="col-12 col-lg-7">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+          <div>
+            <h2 class="fs-6 fw-bold text-dark mb-0">Contract Earnings</h2>
+            <span class="text-muted" style="font-size: 0.78rem;">Per-contract breakdown, fees, withdrawals &amp; invoices</span>
           </div>
+          <span class="badge bg-light text-secondary border rounded-pill px-3 py-2 fw-semibold" style="font-size: 0.75rem;">
+            {{ contractEarnings.length }} {{ contractEarnings.length === 1 ? 'Contract' : 'Contracts' }}
+          </span>
+        </div>
 
-          <!-- Financial Breakdown 2x2 Grid -->
-          <div class="row g-2 pt-2 border-top">
-            <div class="col-6">
-              <div class="p-2 rounded-2 bg-light bg-opacity-75">
-                <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 10px;">Contract
-                  Budget</span>
-                <span class="d-block fw-bold text-dark" style="font-size: 13px;">
-                  {{ (row.budget || row.amount || 0) | currency:'INR' }}
-                </span>
+        @if (loading) {
+        <div class="glass-card bg-white border rounded-4 p-5 text-center text-muted small">
+          <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+          Loading financial records...
+        </div>
+        } @else if (!contractEarnings || contractEarnings.length === 0) {
+        <div class="glass-card bg-white border rounded-4 p-5 text-center text-muted small">
+          <i class="bi bi-wallet2 fs-3 d-block mb-2 text-secondary opacity-50"></i>
+          No contract earnings found yet.
+        </div>
+        } @else {
+        <div class="d-flex flex-column gap-3">
+          @for (row of contractEarnings; track row._id || row.contractId || $index) {
+          <div class="finance-mobile-card border rounded-4 p-3 p-sm-4 bg-white shadow-sm">
+            <!-- Card Header: Title, Type, Date + Status Badge -->
+            <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+              <div class="min-w-0">
+                <h3 class="fs-6 fw-bold text-dark mb-1 text-truncate">{{ row.title || row.contractTitle }}</h3>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="badge bg-light text-secondary border fw-medium" style="font-size: 11px;">
+                    {{ row.type || 'Fixed Price' }}
+                  </span>
+                  <span class="text-muted" style="font-size: 11px;">
+                    <i class="bi bi-calendar3 me-1"></i>
+                    {{ (row.lastPaymentDate || row.startDate || row.date || row.createdAt) | date:'mediumDate' }}
+                  </span>
+                </div>
               </div>
-            </div>
-            <div class="col-6">
-              <div class="p-2 rounded-2 bg-light bg-opacity-75">
-                <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 10px;">Earned
-                  Amount</span>
-                <span class="d-block fw-bold text-dark" style="font-size: 13px;">
-                  {{ (row.earned !== undefined ? row.earned : (row.budget || 0)) | currency:'INR' }}
-                </span>
-              </div>
-            </div>
-            <div class="col-6">
-              <div class="p-2 rounded-2 bg-light bg-opacity-75">
-                <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 10px;">Platform Fee</span>
-                <span class="d-block fw-bold text-danger" style="font-size: 13px;">
-                  {{ (row.platformFeesDeducted || 0) | currency:'INR' }}
-                </span>
-              </div>
-            </div>
-            <div class="col-6">
-              <div class="p-2 rounded-2 bg-light bg-opacity-75">
-                <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 10px;">Received
-                  Amount</span>
-                <span class="d-block fw-bold text-primary" style="font-size: 13px;">
-                  {{ (row.receivedAmount !== undefined ? row.receivedAmount : ((row.earned || row.budget || 0) -
-                  (row.platformFeesDeducted || 0))) | currency:'INR' }}
-                </span>
-              </div>
-            </div>
-          </div>
 
-          <!-- Bottom Summary Strip: Withdrawn Amount & Direct Action if available -->
-          <div class="d-flex align-items-center justify-content-between mt-3 pt-2 border-top">
-            <div class="d-flex align-items-center gap-1">
-              <span class="text-muted" style="font-size: 12px;">Withdrawn:</span>
-              <span class="fw-bold text-success" style="font-size: 13px;">
-                {{ (row.netWithdrawnAmount || 0) | currency:'INR' }}
-              </span>
+              <div class="d-flex align-items-center flex-shrink-0">
+                <app-badge appearance="subtle" [label]="(row.status | titlecase) || ''"
+                  [variant]="(row.status?.toLowerCase() === 'completed') ? 'success' : ((row.status?.toLowerCase() === 'ongoing' || row.status?.toLowerCase() === 'in-progress' || row.status?.toLowerCase() === 'active') ? 'primary' : 'warning')">
+                </app-badge>
+              </div>
             </div>
 
-            @if (row.status?.toLowerCase() === 'completed') {
-            @if ((row.grossPendingWithdrawnAmount || row.pendingWithdrawnAmount || 0) > 0) {
-            <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25"
-              style="font-size: 11px;">
-              <i class="bi bi-hourglass-split me-1"></i>Pending Withdrawal
-            </span>
-            } @else if (((row.balance !== undefined && row.balance !== null) ? row.balance : ((row.receivedAmount || 0) - (row.grossWithdrawnAmount || row.withdrawnAmount || 0))) > 0) {
-            <button
-              class="btn btn-sm btn-outline-success rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1"
-              (click)="withdraw(row)" style="font-size: 12px;">
-              <i class="bi bi-cash-coin"></i> Withdraw
-            </button>
-            } @else {
-            <div class="d-flex align-items-center gap-2">
-              <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25"
+            <!-- Financial Breakdown Grid (4-col on sm+, 2x2 on mobile) -->
+            <div class="row g-2 pt-3 border-top">
+              <div class="col-6 col-sm-3">
+                <div class="p-2 rounded-3 bg-light bg-opacity-75 h-100">
+                  <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 10px;">Contract Budget</span>
+                  <span class="d-block fw-bold text-dark mt-1" style="font-size: 13px;">
+                    {{ (row.budget || row.amount || 0) | currency:'INR' }}
+                  </span>
+                </div>
+              </div>
+              <div class="col-6 col-sm-3">
+                <div class="p-2 rounded-3 bg-light bg-opacity-75 h-100">
+                  <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 10px;">Earned Amount</span>
+                  <span class="d-block fw-bold text-dark mt-1" style="font-size: 13px;">
+                    {{ (row.earned !== undefined ? row.earned : (row.budget || 0)) | currency:'INR' }}
+                  </span>
+                </div>
+              </div>
+              <div class="col-6 col-sm-3">
+                <div class="p-2 rounded-3 bg-light bg-opacity-75 h-100">
+                  <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 10px;">Platform Fee</span>
+                  <span class="d-block fw-bold text-danger mt-1" style="font-size: 13px;">
+                    {{ (row.platformFeesDeducted || 0) | currency:'INR' }}
+                  </span>
+                </div>
+              </div>
+              <div class="col-6 col-sm-3">
+                <div class="p-2 rounded-3 bg-light bg-opacity-75 h-100">
+                  <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 10px;">Received</span>
+                  <span class="d-block fw-bold text-primary mt-1" style="font-size: 13px;">
+                    {{ (row.receivedAmount !== undefined ? row.receivedAmount : ((row.earned || row.budget || 0) -
+                    (row.platformFeesDeducted || 0))) | currency:'INR' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Summary Strip: Withdrawn Amount & Direct Action -->
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3 pt-2 border-top">
+              <div class="d-flex align-items-center gap-1">
+                <span class="text-muted" style="font-size: 12px;">Withdrawn:</span>
+                <span class="fw-bold text-success" style="font-size: 13px;">
+                  {{ (row.netWithdrawnAmount || 0) | currency:'INR' }}
+                </span>
+              </div>
+
+              @if (row.status?.toLowerCase() === 'completed') {
+              @if ((row.grossPendingWithdrawnAmount || row.pendingWithdrawnAmount || 0) > 0) {
+              <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25"
                 style="font-size: 11px;">
-                <i class="bi bi-check2-circle me-1"></i>Withdrawn
+                <i class="bi bi-hourglass-split me-1"></i>Pending Withdrawal
               </span>
+              } @else if (((row.balance !== undefined && row.balance !== null) ? row.balance : ((row.receivedAmount || 0) - (row.grossWithdrawnAmount || row.withdrawnAmount || 0))) > 0) {
               <button
-                class="btn btn-sm btn-light border rounded-pill px-2 py-1 text-muted d-inline-flex align-items-center gap-1"
-                (click)="downloadInvoice(row.contractId || row._id)" style="font-size: 11px;" title="Download Invoice">
-                <i class="bi bi-download"></i> Invoice
+                class="btn btn-sm btn-outline-success rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1"
+                (click)="withdraw(row)" style="font-size: 12px;">
+                <i class="bi bi-cash-coin"></i> Withdraw
               </button>
+              } @else {
+              <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25"
+                  style="font-size: 11px;">
+                  <i class="bi bi-check2-circle me-1"></i>Withdrawn
+                </span>
+                <button
+                  class="btn btn-sm btn-light border rounded-pill px-2 py-1 text-muted d-inline-flex align-items-center gap-1"
+                  (click)="downloadInvoice(row.contractId || row._id)" style="font-size: 11px;" title="Download Invoice">
+                  <i class="bi bi-download"></i> Invoice
+                </button>
+              </div>
+              }
+              }
             </div>
-            }
-            }
           </div>
+          }
         </div>
         }
       </div>
-      }
+
+      <!-- Right Column (col-5): AI Earnings Target & Finance Score (Vertically Stacked) -->
+      <div class="col-12 col-lg-5">
+        <div class="glass-card ai-finance-goal-card ai-finance-sticky rounded-4 p-3 p-md-4 bg-white border">
+          <!-- Card Header -->
+          <div class="d-flex align-items-start justify-content-between gap-2 pb-3 mb-3 border-bottom border-light">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+              <div class="ai-icon-badge flex-shrink-0">
+                <i class="bi bi-stars"></i>
+              </div>
+              <div class="min-w-0">
+                <h2 class="fs-6 fw-bold text-dark mb-0">AI Earnings Target &amp; Score</h2>
+                <span class="text-muted d-block" style="font-size: 0.74rem;">Net earnings progress &amp; milestone insights</span>
+              </div>
+            </div>
+
+            <app-button variant="outline-ai" size="xs"
+              [label]="isRefreshingAi ? 'Updating...' : 'Refresh'"
+              [loading]="isRefreshingAi"
+              [disabled]="isRefreshingAi"
+              (clicked)="refreshAiInsights()">
+              @if (isRefreshingAi) {
+              <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+              } @else {
+              <i class="bi bi-arrow-clockwise"></i>
+              }
+            </app-button>
+          </div>
+
+          <!-- Unified Progress Bar & Finance Score -->
+          <div class="mb-3">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+              <span class="text-uppercase fw-semibold text-muted" style="font-size: 0.68rem; letter-spacing: 0.04em;">
+                {{ aiEarningsGoal.currentTierName }} Target
+              </span>
+              <span class="score-tier-pill" [ngClass]="aiEarningsGoal.scoreTierClass">
+                <i class="bi bi-lightning-charge-fill"></i>
+                <span>{{ aiEarningsGoal.scoreTierLabel }}</span>
+              </span>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
+              <div class="d-flex align-items-baseline gap-1 flex-wrap">
+                <span class="fw-bold text-dark fs-4">{{ aiEarningsGoal.netEarned | currency:'INR':'symbol':'1.0-0' }}</span>
+                <span class="text-muted" style="font-size: 0.78rem;">of <strong class="text-dark">{{ aiEarningsGoal.currentTarget | currency:'INR':'symbol':'1.0-0' }}</strong></span>
+              </div>
+              <div class="d-flex align-items-baseline gap-1">
+                <span class="finance-big-score">{{ aiEarningsGoal.financeScore }}%</span>
+                <span class="text-muted small fw-semibold">/ 100%</span>
+              </div>
+            </div>
+
+            <div class="goal-progress-track mb-1">
+              <div class="goal-progress-fill" [style.width.%]="aiEarningsGoal.financeScore"></div>
+            </div>
+
+            <div class="d-flex justify-content-between text-muted" style="font-size: 0.72rem;">
+              <span class="fw-semibold">{{ aiEarningsGoal.rangeStart | currency:'INR':'symbol':'1.0-0' }}</span>
+              <span class="fw-semibold text-dark">{{ aiEarningsGoal.currentTarget | currency:'INR':'symbol':'1.0-0' }}</span>
+            </div>
+            <div class="text-muted mt-1" style="font-size: 0.73rem;">
+              <strong class="text-dark">{{ aiEarningsGoal.remainingToTarget | currency:'INR':'symbol':'1.0-0' }}</strong> remaining · Next:
+              <strong class="ai-accent-text">{{ aiEarningsGoal.nextTarget | currency:'INR':'symbol':'1.0-0' }}</strong>
+            </div>
+          </div>
+
+          <!-- 2x2 Key Earnings & Target Metrics -->
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <div class="goal-metric-tile p-2 p-sm-3 rounded-3">
+                <span class="goal-metric-label">Gross Earned</span>
+                <div class="goal-metric-value text-dark">{{ stats.totalEarned | currency:'INR':'symbol':'1.0-0' }}</div>
+                <span class="goal-metric-sub">Fees: -{{ stats.platformFees | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="goal-metric-tile p-2 p-sm-3 rounded-3">
+                <span class="goal-metric-label">Net After Fees</span>
+                <div class="goal-metric-value text-success">{{ aiEarningsGoal.netEarned | currency:'INR':'symbol':'1.0-0' }}</div>
+                <span class="goal-metric-sub">{{ aiEarningsGoal.retentionPercent }}% take-home</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="goal-metric-tile p-2 p-sm-3 rounded-3">
+                <span class="goal-metric-label">To Hit Target</span>
+                <div class="goal-metric-value ai-accent-text">{{ aiEarningsGoal.remainingToTarget | currency:'INR':'symbol':'1.0-0' }}</div>
+                <span class="goal-metric-sub">Target: {{ aiEarningsGoal.currentTarget | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="goal-metric-tile p-2 p-sm-3 rounded-3">
+                <span class="goal-metric-label">Recommended Next</span>
+                <div class="goal-metric-value text-primary">{{ aiEarningsGoal.recommendedNextContract | currency:'INR':'symbol':'1.0-0' }}+</div>
+                <span class="goal-metric-sub">~{{ aiEarningsGoal.estimatedContractsNeeded }} contract(s) to {{ aiEarningsGoal.currentTargetLabel }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Milestone Ladder Checkpoints (2x2 Grid) -->
+          <div class="row g-2 mb-3">
+            @for (step of aiEarningsGoal.milestones; track step.target) {
+            <div class="col-6">
+              <div class="milestone-chip w-100 h-100"
+                [class.is-achieved]="step.achieved"
+                [class.is-current]="step.isCurrent">
+                <i class="bi" [ngClass]="step.achieved ? 'bi-check-circle-fill text-success' : (step.isCurrent ? 'bi-flag-fill ai-accent-text' : 'bi-lock text-muted')"></i>
+                <div class="lh-sm min-w-0">
+                  <span class="d-block fw-bold text-truncate" style="font-size: 0.78rem;">{{ step.label }}</span>
+                  <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">{{ step.tier }}</span>
+                </div>
+              </div>
+            </div>
+            }
+          </div>
+
+          <!-- AI Growth Coach Recommendation (Vertically Stacked) -->
+          <div class="ai-motivation-box p-3 rounded-3">
+            <div class="d-flex align-items-start gap-2 mb-2">
+              <i class="bi bi-trophy-fill text-warning mt-1 flex-shrink-0" style="font-size: 0.95rem;"></i>
+              <div style="font-size: 0.8rem; line-height: 1.5;">
+                <strong class="text-dark d-block mb-1">AI Growth Recommendation · {{ aiEarningsGoal.recommendedNextContract | currency:'INR':'symbol':'1.0-0' }}+ Contracts</strong>
+                <span class="text-secondary">{{ aiEarningsGoal.motivationSummary }}</span>
+              </div>
+            </div>
+
+            <div class="d-flex flex-column gap-2 mt-2">
+              @for (rec of aiEarningsGoal.growthRecommendations; track rec.title) {
+              <div class="ai-rec-tip-card p-2 rounded-3">
+                <div class="d-flex align-items-center gap-1 fw-semibold text-dark mb-1" style="font-size: 0.76rem;">
+                  <i class="bi ai-accent-text" [ngClass]="rec.icon"></i>
+                  <span>{{ rec.title }}</span>
+                </div>
+                <p class="text-muted mb-0" style="font-size: 0.73rem; line-height: 1.45;">{{ rec.tip }}</p>
+              </div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
     </div>
-
-
-
-    <!-- Templates for Table Columns -->
-    <ng-template #contractTpl let-row="row">
-      <div class="d-flex gap-3 align-items-center py-1">
-        <div>
-          <h3 class="fs-6 fw-bold text-dark mb-0">{{ row.title || row.contractTitle }}</h3>
-        </div>
-      </div>
-    </ng-template>
-
-    <ng-template #typeTpl let-row="row">
-      <span class="d-block text-dark fw-semibold">{{ row.type || 'Fixed Price' }}</span>
-    </ng-template>
-
-    <ng-template #statusTpl let-row="row">
-      <app-badge appearance="subtle" [label]="(row.status | titlecase) || ''"
-        [variant]="(row.status?.toLowerCase() === 'completed') ? 'success' : ((row.status?.toLowerCase() === 'ongoing' || row.status?.toLowerCase() === 'in-progress' || row.status?.toLowerCase() === 'active') ? 'primary' : 'warning')">
-      </app-badge>
-    </ng-template>
-
-    <ng-template #dateTpl let-row="row">
-      <span class="d-block text-dark fw-semibold">{{ (row.lastPaymentDate || row.startDate || row.date ||
-        row.createdAt) | date:'mediumDate' }}</span>
-    </ng-template>
-
-    <ng-template #budgetTpl let-row="row">
-      <span class="fw-bold text-dark">{{ (row.budget || row.amount || 0) | currency:'INR' }}</span>
-    </ng-template>
-
-    <ng-template #earnedTpl let-row="row">
-      <span class="fw-bold text-dark">{{ (row.earned !== undefined ? row.earned : (row.budget || 0)) | currency:'INR'
-        }}</span>
-    </ng-template>
-
-    <ng-template #feeTpl let-row="row">
-      <span class="fw-bold text-danger">{{ (row.platformFeesDeducted || 0) | currency:'INR' }}</span>
-    </ng-template>
-
-    <ng-template #receivedTpl let-row="row">
-      <span class="fw-bold text-primary">{{ (row.receivedAmount !== undefined ? row.receivedAmount : ((row.earned ||
-        row.budget || 0) - (row.platformFeesDeducted || 0))) |
-        currency:'INR' }}</span>
-    </ng-template>
-
-    <ng-template #withdrawnTpl let-row="row">
-      <span class="fw-bold text-success">{{ (row.netWithdrawnAmount || 0) | currency:'INR' }}</span>
-    </ng-template>
-
-
-    <ng-template #actionTpl let-row="row">
-      <div class="dropdown">
-        <button class="btn btn-link text-dark p-0 text-decoration-none" type="button" data-bs-toggle="dropdown"
-          aria-expanded="false" data-bs-display="static">
-          <i class="bi bi-three-dots-vertical"></i>
-        </button>
-        <div class="dropdown-menu dropdown-menu-end p-0 border-0 bg-transparent shadow-none" style="min-width: auto;">
-          <app-dropdown [items]="getDropdownItems(row)" (itemSelected)="handleAction($event, row)" class="d-block"
-            style="position: relative;">
-          </app-dropdown>
-        </div>
-      </div>
-    </ng-template>
 
   </div>
 

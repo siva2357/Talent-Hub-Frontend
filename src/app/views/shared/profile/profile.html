@@ -130,9 +130,9 @@
     </div>
     }
 
-    <div class="row g-4">
+    <div class="row g-4 align-items-start">
       <!-- Main Left Column -->
-      <div class="col-lg-8">
+      <div [ngClass]="role === 'freelancer' ? 'col-lg-8' : 'col-12'">
 
         <!-- Personal Details -->
         <div class="glass-card border-0 mb-4 p-3 p-sm-4">
@@ -189,7 +189,91 @@
               || 'No rate listed' }}</div>
           </div>
           }
+
+          <!-- Languages -->
+          <div class="row g-2 g-sm-3 mt-3">
+            <div class="col-12 col-md-4 text-muted fw-semibold" style="font-size: 0.8rem;">Languages</div>
+            <div class="col-12 col-md-8">
+              @if (profileData?.languages?.length) {
+              <div class="d-flex flex-wrap gap-2">
+                @for (lang of profileData.languages; track lang._id) {
+                <span class="badge bg-light text-dark border rounded-pill px-3 py-2 fw-medium" style="font-size: 0.76rem;">
+                  {{ lang.language }} <span class="text-muted fw-normal">· {{ lang.proficiency }}</span>
+                </span>
+                }
+              </div>
+              } @else {
+              <span class="text-muted" style="font-size: 0.82rem;">No languages added yet.</span>
+              }
+            </div>
+          </div>
+
+          <!-- Social Media Links (Single Row per Item) -->
+          <div class="row g-2 g-sm-3 mt-3">
+            <div class="col-12 col-md-4 text-muted fw-semibold" style="font-size: 0.8rem;">Social Media Links</div>
+            <div class="col-12 col-md-8">
+              @if (profileData?.socialLinks?.length) {
+              <div class="d-flex flex-column gap-2">
+                @for (social of profileData.socialLinks; track social._id) {
+                <div class="social-link-card border rounded-3 p-2 px-3 d-flex align-items-center gap-3 min-w-0">
+                  <div
+                    class="social-icon-wrapper rounded-circle d-flex justify-content-center align-items-center flex-shrink-0"
+                    [ngClass]="getSocialColorClass(social.platform)" style="width: 34px; height: 34px;">
+                    <i [class]="getSocialIcon(social.platform)" style="font-size: 0.95rem;"></i>
+                  </div>
+                  <div class="min-w-0 flex-grow-1 overflow-hidden">
+                    <span class="d-block fw-bold text-dark text-truncate text-capitalize" style="font-size: 0.8rem;">{{
+                      getSocialPlatformName(social.platform) }}</span>
+                    <a [href]="formatUrl(social.profileUrl)" target="_blank"
+                      class="text-muted text-decoration-none d-block text-truncate social-profile-link"
+                      style="font-size: 0.72rem;" [title]="social.profileUrl">{{ social.profileUrl }}</a>
+                  </div>
+                </div>
+                }
+              </div>
+              } @else {
+              <span class="text-muted" style="font-size: 0.82rem;">No social links available.</span>
+              }
+            </div>
+          </div>
         </div>
+
+        <!-- Financial Analytics (Moved under Personal Details) -->
+        @if (!isPublicView) {
+        <div class="glass-card border-0 mb-4 p-3 p-sm-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-3 mb-3">
+            <div>
+              <h2 class="fs-6 fw-bold text-dark mb-0">Financial Analytics</h2>
+              <span class="text-muted" style="font-size: 0.75rem;">
+                {{ role === 'client' ? 'Funding, spending, escrow & platform fee breakdown' : 'Gross earnings, net take-home, taxes, withdrawals & balance' }}
+              </span>
+            </div>
+            <a [routerLink]="role === 'client' ? '/financial-summary' : '/finance-overview'"
+              class="text-primary text-decoration-none fw-semibold small d-inline-flex align-items-center gap-1">
+              View Full Report <i class="bi bi-chevron-right" style="font-size: 0.75rem;"></i>
+            </a>
+          </div>
+
+          <div class="row g-2 g-sm-3">
+            @for (item of financialAnalyticsStats; track item.label) {
+            <div class="col-6 col-md-4">
+              <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50 balance-stat-box">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                  <span class="text-muted fw-semibold text-uppercase text-truncate" style="font-size: 0.66rem; letter-spacing: 0.03em;">
+                    {{ item.label }}
+                  </span>
+                  <i class="bi text-primary opacity-75" [ngClass]="item.icon" style="font-size: 0.85rem;"></i>
+                </div>
+                <div class="fw-bold lh-sm text-truncate" [ngClass]="item.valueClass" style="font-size: 1.05rem;">
+                  {{ item.value | currency:'INR':'symbol':'1.0-0' }}
+                </div>
+                <span class="text-muted d-block mt-1 text-truncate" style="font-size: 0.68rem;">{{ item.sub }}</span>
+              </div>
+            </div>
+            }
+          </div>
+        </div>
+        }
 
         <!-- Professional Details (Client only) -->
         @if (role === 'client') {
@@ -368,126 +452,217 @@
 
       </div>
 
-      <!-- Right Sidebar Column -->
+      <!-- Right Sidebar Column (Freelancer AI Hiring Risk Score) -->
+      @if (role === 'freelancer') {
       <div class="col-lg-4">
 
-        <!-- Verification Status & Account Balance -->
-        @if (!isPublicView) {
-        <div class="glass-card border-0 mb-4 p-3 p-sm-4">
-
-          <div class="d-flex justify-content-between align-items-center mb-3 mb-sm-4">
-            <h2 class="fs-6 fw-bold text-dark mb-0">Account Balance</h2>
+        <!-- AI Hiring Risk Score Gauge (Freelancer Profile) -->
+        <div class="glass-card ai-risk-gauge-card border-0 mb-4 p-3 p-sm-4">
+          <div class="d-flex align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+              <div class="ai-risk-badge-icon flex-shrink-0">
+                <i class="bi bi-shield-check"></i>
+              </div>
+              <div class="min-w-0">
+                <h2 class="fs-6 fw-bold text-dark mb-0 text-truncate">AI Hiring Risk Score</h2>
+                <span class="text-muted d-block" style="font-size: 0.72rem;">Higher score means lower hiring risk</span>
+              </div>
+            </div>
+            <app-button variant="outline-ai" size="xs"
+              [label]="isRefreshingRisk ? '...' : 'Refresh'"
+              [loading]="isRefreshingRisk"
+              [disabled]="isRefreshingRisk"
+              (clicked)="refreshHiringRisk()">
+              @if (!isRefreshingRisk) {
+              <i class="bi bi-arrow-clockwise"></i>
+              }
+            </app-button>
           </div>
 
-          <div class="row g-2">
-            @if (role === 'client') {
-            <div class="col-4">
-              <div class="border rounded-3 p-2 text-center h-100 balance-stat-box">
-                <span class="d-block text-muted mb-1 text-truncate" style="font-size: 0.65rem;"
-                  title="Total Funded">Total Funded</span>
-                <span class="fw-bold text-dark d-block lh-1 text-truncate" style="font-size: 0.78rem;"
-                  [title]="'₹' + (profileData?.metrics?.totalFunded || '0')">₹{{
-                  profileData?.metrics?.totalFunded || '0' }}</span>
-              </div>
+          <!-- Semi-Circular SVG Score Gauge (Red -> Amber -> Green) -->
+          <div class="text-center mb-3">
+            <svg viewBox="0 0 220 128" class="risk-gauge-svg mx-auto d-block" role="img"
+              [attr.aria-label]="'Hiring Risk Score ' + aiHiringRiskGauge.score + ' out of 100 - ' + aiHiringRiskGauge.level">
+              <defs>
+                <linearGradient id="riskZoneGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#dc2626" />
+                  <stop offset="55%" stop-color="#f59e0b" />
+                  <stop offset="85%" stop-color="#16a34a" />
+                  <stop offset="100%" stop-color="#16a34a" />
+                </linearGradient>
+              </defs>
+              <!-- Background Track -->
+              <path d="M 28 108 A 82 82 0 0 1 192 108" fill="none" stroke="#e2e8f0" stroke-width="15"
+                stroke-linecap="round" />
+              <!-- Subtle Red -> Amber -> Green Zone Reference Track -->
+              <path d="M 28 108 A 82 82 0 0 1 192 108" fill="none" stroke="url(#riskZoneGradient)"
+                stroke-width="15" stroke-linecap="round" opacity="0.22" />
+              <!-- Active Score Arc (Red -> Amber -> Green) -->
+              <path d="M 28 108 A 82 82 0 0 1 192 108" fill="none" stroke="url(#riskZoneGradient)"
+                stroke-width="15" stroke-linecap="round"
+                [attr.stroke-dasharray]="aiHiringRiskGauge.arcLength"
+                [attr.stroke-dashoffset]="aiHiringRiskGauge.dashOffset"
+                class="risk-gauge-arc" />
+              <!-- Marker Dot on Arc -->
+              <circle [attr.cx]="aiHiringRiskGauge.dotX" [attr.cy]="aiHiringRiskGauge.dotY" r="7.5"
+                fill="#ffffff" [attr.stroke]="aiHiringRiskGauge.color" stroke-width="3.5" />
+              <!-- Center Score Readout -->
+              <text x="110" y="90" text-anchor="middle" class="risk-gauge-value"
+                [attr.fill]="aiHiringRiskGauge.color">{{ aiHiringRiskGauge.score }}</text>
+              <text x="110" y="108" text-anchor="middle" class="risk-gauge-sub" fill="#64748b">OUT OF 100</text>
+            </svg>
+
+            <div class="d-flex justify-content-between px-2 text-muted mb-2" style="font-size: 0.69rem;">
+              <span class="text-danger fw-semibold">&lt;55 High</span>
+              <span class="text-warning-dark fw-semibold">55–85 Med</span>
+              <span class="text-success fw-semibold">85–100 Low</span>
             </div>
-            <div class="col-4">
-              <div class="border rounded-3 p-2 text-center h-100 balance-stat-box">
-                <span class="d-block text-muted mb-1 text-truncate" style="font-size: 0.65rem;"
-                  title="Total Spent">Total Spent</span>
-                <span class="fw-bold text-dark d-block lh-1 text-truncate" style="font-size: 0.78rem;"
-                  [title]="'₹' + (profileData?.metrics?.totalSpent || '0')">₹{{
-                  profileData?.metrics?.totalSpent || '0' }}</span>
-              </div>
+
+            <span class="risk-level-pill" [ngClass]="aiHiringRiskGauge.badgeClass">
+              <i class="bi bi-stars"></i> {{ aiHiringRiskGauge.level }}
+            </span>
+
+            <!-- Score Color Legend / Index -->
+            <div class="risk-legend-strip d-flex flex-wrap justify-content-center align-items-center gap-2 mt-3 px-2 py-2 rounded-3">
+              <span class="d-inline-flex align-items-center gap-1" style="font-size: 0.69rem;">
+                <span class="risk-dot" style="background: #dc2626;"></span>
+                <strong class="text-dark">0–54</strong> <span class="text-muted">High Risk</span>
+              </span>
+              <span class="d-inline-flex align-items-center gap-1" style="font-size: 0.69rem;">
+                <span class="risk-dot" style="background: #f59e0b;"></span>
+                <strong class="text-dark">55–84</strong> <span class="text-muted">Medium Risk</span>
+              </span>
+              <span class="d-inline-flex align-items-center gap-1" style="font-size: 0.69rem;">
+                <span class="risk-dot" style="background: #16a34a;"></span>
+                <strong class="text-dark">85–100</strong> <span class="text-muted">Low Risk</span>
+              </span>
             </div>
-            <div class="col-4">
-              <div class="border rounded-3 p-2 text-center h-100 bg-light balance-stat-box">
-                <span class="d-block text-muted mb-1 text-truncate" style="font-size: 0.65rem;"
-                  title="Available Balance">Available Balance</span>
-                <span class="fw-bold text-primary d-block lh-1 text-truncate" style="font-size: 0.78rem;"
-                  [title]="'₹' + (profileData?.metrics?.availableBalance || '0')">₹{{
-                  profileData?.metrics?.availableBalance || '0' }}</span>
-              </div>
-            </div>
-            } @else if (role === 'freelancer') {
-            <div class="col-4">
-              <div class="border rounded-3 p-2 text-center h-100 balance-stat-box">
-                <span class="d-block text-muted mb-1 text-truncate" style="font-size: 0.65rem;"
-                  title="Total Earnings">Total Earnings</span>
-                <span class="fw-bold text-dark d-block lh-1 text-truncate" style="font-size: 0.78rem;"
-                  [title]="'₹' + (profileData?.metrics?.totalEarnings || '0')">₹{{
-                  profileData?.metrics?.totalEarnings || '0' }}</span>
-              </div>
-            </div>
-            <div class="col-4">
-              <div class="border rounded-3 p-2 text-center h-100 balance-stat-box">
-                <span class="d-block text-muted mb-1 text-truncate" style="font-size: 0.65rem;"
-                  title="Local Withdrawals">Local Withdrawals</span>
-                <span class="fw-bold text-dark d-block lh-1 text-truncate" style="font-size: 0.78rem;"
-                  [title]="'₹' + (profileData?.metrics?.localWithdrawals || '0')">₹{{
-                  profileData?.metrics?.localWithdrawals || '0' }}</span>
-              </div>
-            </div>
-            <div class="col-4">
-              <div class="border rounded-3 p-2 text-center h-100 bg-light balance-stat-box">
-                <span class="d-block text-muted mb-1 text-truncate" style="font-size: 0.65rem;"
-                  title="Available Balance">Available Balance</span>
-                <span class="fw-bold text-primary d-block lh-1 text-truncate" style="font-size: 0.78rem;"
-                  [title]="'₹' + (profileData?.metrics?.availableBalance || '0')">₹{{
-                  profileData?.metrics?.availableBalance || '0' }}</span>
-              </div>
+          </div>
+
+          <!-- Risk Breakdown Signals -->
+          <div class="d-flex flex-column gap-2 mb-3">
+            @for (factor of aiHiringRiskGauge.factors; track factor.label) {
+            <div class="d-flex justify-content-between align-items-center gap-2 px-2 py-2 rounded-3 bg-light">
+              <span class="text-muted fw-medium" style="font-size: 0.74rem;">{{ factor.label }}</span>
+              <span class="fw-semibold text-end" [ngClass]="factor.statusClass" style="font-size: 0.74rem;">{{ factor.value }}</span>
             </div>
             }
+          </div>
+
+          <!-- AI Risk Insight Note -->
+          <div class="ai-risk-note p-2 p-sm-3 rounded-3" style="font-size: 0.76rem; line-height: 1.5;">
+            <i class="bi bi-stars text-primary me-1"></i>
+            <span class="text-secondary">{{ aiHiringRiskGauge.summary }}</span>
+          </div>
+        </div>
+
+        <!-- AI Finance Metrics & Summary (Matches Freelancer Finance Overview) -->
+        @if (!isPublicView) {
+        <div class="glass-card ai-risk-gauge-card border-0 mb-4 p-3 p-sm-4">
+          <div class="d-flex align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+              <div class="ai-risk-badge-icon flex-shrink-0">
+                <i class="bi bi-graph-up-arrow"></i>
+              </div>
+              <div class="min-w-0">
+                <h2 class="fs-6 fw-bold text-dark mb-0 text-truncate">AI Finance Metrics</h2>
+                <span class="text-muted d-block" style="font-size: 0.72rem;">Earnings target &amp; finance score</span>
+              </div>
+            </div>
+            <app-button variant="outline-ai" size="xs"
+              [label]="isRefreshingFinanceAi ? '...' : 'Refresh'"
+              [loading]="isRefreshingFinanceAi"
+              [disabled]="isRefreshingFinanceAi"
+              (clicked)="refreshFinanceAi()">
+              @if (!isRefreshingFinanceAi) {
+              <i class="bi bi-arrow-clockwise"></i>
+              }
+            </app-button>
+          </div>
+
+          <!-- Progress & Finance Score -->
+          <div class="mb-3">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+              <span class="text-uppercase fw-semibold text-muted" style="font-size: 0.68rem; letter-spacing: 0.04em;">
+                {{ aiFinanceMetrics.tierName }} Target
+              </span>
+              <span class="risk-level-pill" [ngClass]="aiFinanceMetrics.scoreTierClass">
+                <i class="bi bi-lightning-charge-fill"></i> {{ aiFinanceMetrics.scoreTierLabel }}
+              </span>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
+              <div class="d-flex align-items-baseline gap-1 flex-wrap">
+                <span class="fw-bold text-dark fs-5">{{ aiFinanceMetrics.netEarned | currency:'INR':'symbol':'1.0-0' }}</span>
+                <span class="text-muted" style="font-size: 0.75rem;">of <strong class="text-dark">{{ aiFinanceMetrics.currentTarget | currency:'INR':'symbol':'1.0-0' }}</strong></span>
+              </div>
+              <div class="d-flex align-items-baseline gap-1">
+                <span class="ai-fin-score">{{ aiFinanceMetrics.financeScore }}%</span>
+                <span class="text-muted fw-semibold" style="font-size: 0.74rem;">/ 100%</span>
+              </div>
+            </div>
+
+            <div class="ai-fin-track mb-1">
+              <div class="ai-fin-fill" [style.width.%]="aiFinanceMetrics.financeScore"></div>
+            </div>
+
+            <div class="d-flex justify-content-between text-muted" style="font-size: 0.7rem;">
+              <span class="fw-semibold">{{ aiFinanceMetrics.rangeStart | currency:'INR':'symbol':'1.0-0' }}</span>
+              <span class="fw-semibold text-dark">{{ aiFinanceMetrics.currentTarget | currency:'INR':'symbol':'1.0-0' }}</span>
+            </div>
+            <div class="text-muted mt-1" style="font-size: 0.71rem;">
+              <strong class="text-dark">{{ aiFinanceMetrics.remainingToTarget | currency:'INR':'symbol':'1.0-0' }}</strong> remaining · Next:
+              <strong style="color: #4a3aff;">{{ aiFinanceMetrics.nextTarget | currency:'INR':'symbol':'1.0-0' }}</strong>
+            </div>
+          </div>
+
+          <!-- 2x2 Key Finance Metrics -->
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <div class="border rounded-3 p-2 bg-light bg-opacity-75 h-100">
+                <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 0.64rem;">Gross Earned</span>
+                <span class="d-block fw-bold text-dark" style="font-size: 0.9rem;">{{ aiFinanceMetrics.grossEarned | currency:'INR':'symbol':'1.0-0' }}</span>
+                <span class="text-muted" style="font-size: 0.66rem;">Fees: -{{ aiFinanceMetrics.fees | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="border rounded-3 p-2 bg-light bg-opacity-75 h-100">
+                <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 0.64rem;">Net After Fees</span>
+                <span class="d-block fw-bold text-success" style="font-size: 0.9rem;">{{ aiFinanceMetrics.netEarned | currency:'INR':'symbol':'1.0-0' }}</span>
+                <span class="text-muted" style="font-size: 0.66rem;">{{ aiFinanceMetrics.retentionPercent }}% take-home</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="border rounded-3 p-2 bg-light bg-opacity-75 h-100">
+                <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 0.64rem;">To Hit Target</span>
+                <span class="d-block fw-bold" style="font-size: 0.9rem; color: #4a3aff;">{{ aiFinanceMetrics.remainingToTarget | currency:'INR':'symbol':'1.0-0' }}</span>
+                <span class="text-muted" style="font-size: 0.66rem;">Target: {{ aiFinanceMetrics.currentTarget | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="border rounded-3 p-2 bg-light bg-opacity-75 h-100">
+                <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 0.64rem;">Recommended Next</span>
+                <span class="d-block fw-bold text-primary" style="font-size: 0.9rem;">{{ aiFinanceMetrics.recommendedNextContract | currency:'INR':'symbol':'1.0-0' }}+</span>
+                <span class="text-muted" style="font-size: 0.66rem;">~{{ aiFinanceMetrics.estimatedContractsNeeded }} contract(s)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Finance Summary Note -->
+          <div class="ai-fin-summary p-2 p-sm-3 rounded-3" style="font-size: 0.76rem; line-height: 1.5;">
+            <div class="d-flex align-items-start gap-2">
+              <i class="bi bi-trophy-fill text-warning mt-1 flex-shrink-0"></i>
+              <div>
+                <strong class="text-dark d-block mb-1">AI Finance Summary</strong>
+                <span class="text-secondary">{{ aiFinanceMetrics.summary }}</span>
+              </div>
+            </div>
           </div>
         </div>
         }
 
-        <!-- Languages -->
-        <div class="glass-card border-0 mb-4 p-3 p-sm-4">
-          <h2 class="fs-6 fw-bold text-dark mb-3 mb-sm-4 border-bottom pb-3">Languages</h2>
-          <div class="d-flex flex-column gap-3">
-            @for (lang of profileData?.languages; track lang._id) {
-            <div class="d-flex justify-content-between align-items-center min-w-0">
-              <span class="text-dark fw-semibold text-truncate me-2" style="font-size: 0.8rem;">{{ lang.language
-                }}</span>
-              <span class="text-muted text-nowrap flex-shrink-0" style="font-size: 0.75rem;">{{ lang.proficiency
-                }}</span>
-            </div>
-            } @empty {
-            <div class="text-center py-2 text-muted" style="font-size: 0.8rem;">
-              No languages added yet.
-            </div>
-            }
-          </div>
-        </div>
-
-        <!-- Social Media Links -->
-        <div class="glass-card border-0 mb-4 p-3 p-sm-4">
-          <h2 class="fs-6 fw-bold text-dark mb-3 mb-sm-4 border-bottom pb-3">Social Media Links</h2>
-          @for (social of profileData?.socialLinks; track social._id) {
-          <div
-            class="social-link-card border rounded-3 p-2 p-sm-3 d-flex align-items-center gap-2 gap-sm-3 mb-3 min-w-0">
-            <div
-              class="social-icon-wrapper rounded-circle d-flex justify-content-center align-items-center flex-shrink-0"
-              [ngClass]="getSocialColorClass(social.platform)" style="width: 40px; height: 40px;">
-              <i [class]="getSocialIcon(social.platform)" style="font-size: 1.1rem;"></i>
-            </div>
-            <div class="min-w-0 flex-grow-1 overflow-hidden">
-              <span class="d-block fw-bold text-dark text-truncate text-capitalize" style="font-size: 0.82rem;">{{
-                getSocialPlatformName(social.platform) }}</span>
-              <a [href]="social.profileUrl" target="_blank"
-                class="text-muted text-decoration-none d-block text-truncate social-profile-link"
-                style="font-size: 0.72rem;" [title]="social.profileUrl">{{ social.profileUrl }}</a>
-            </div>
-          </div>
-          } @empty {
-          <div class="text-center py-3 text-muted" style="font-size: 0.8rem;">
-            <i class="bi bi-share text-muted opacity-50 d-block fs-4 mb-1"></i>
-            No social links available.
-          </div>
-          }
-        </div>
-
       </div>
+      }
     </div>
 
     <!-- Freelancer Full Row Elements -->

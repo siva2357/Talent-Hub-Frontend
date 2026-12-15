@@ -96,10 +96,240 @@ export class Profile implements OnInit {
   isLoading: boolean = true;
   error: string = '';
   isPublicView: boolean = false;
+  isRefreshingRisk: boolean = false;
+  isRefreshingFinanceAi: boolean = false;
   fromParam: string = '';
   contractIdParam: string = '';
   backButtonText: string = 'Back';
   backUrl: string = '/dashboard';
+
+  // Static AI Hiring Risk Score Gauge for Freelancer profiles (ready for Gen AI backend)
+  get aiHiringRiskGauge(): {
+    score: number;
+    level: string;
+    color: string;
+    badgeClass: string;
+    arcLength: number;
+    dashOffset: number;
+    dotX: number;
+    dotY: number;
+    summary: string;
+    factors: { label: string; value: string; statusClass: string }[];
+  } {
+    const totalContracts = this.metrics.completed + this.metrics.active;
+    const isVerified = !!this.userData?.emailVerified;
+    const portfolioCount = this.portfolio?.length || 0;
+    const skillsRaw = this.profileData?.professionalDetails?.skills;
+    const skillsCount = Array.isArray(skillsRaw)
+      ? skillsRaw.length
+      : (typeof skillsRaw === 'string' && skillsRaw.trim() ? skillsRaw.split(',').length : 0);
+
+    let score = totalContracts === 0
+      ? 68
+      : Math.round(this.metrics.jobSuccess * 0.85);
+
+    score += isVerified ? 8 : -10;
+    score += portfolioCount > 0 ? 7 : -6;
+    score += skillsCount >= 3 ? 4 : -4;
+    if (this.metrics.completed >= 1) score += 5;
+
+    score = Math.max(10, Math.min(98, score));
+
+    let level = 'High Risk';
+    let color = '#dc2626';
+    let badgeClass = 'risk-high';
+    let confidenceLabel = 'Use Escrow Guard';
+    let confidenceClass = 'text-danger';
+    let summary = 'Score below 55 indicates higher hiring risk. Recommend smaller phased milestones and clear acceptance criteria.';
+
+    if (score >= 85) {
+      level = 'Low Risk · Trusted';
+      color = '#16a34a';
+      badgeClass = 'risk-low';
+      confidenceLabel = 'Trusted Freelancer';
+      confidenceClass = 'text-success';
+      summary = 'High trust score (85–100) backed by strong delivery consistency and verified profile signals—low hiring risk.';
+    } else if (score >= 55) {
+      level = 'Medium Risk';
+      color = '#d97706';
+      badgeClass = 'risk-med';
+      confidenceLabel = 'Standard Review';
+      confidenceClass = 'text-warning-dark';
+      summary = totalContracts === 0
+        ? 'Score in the 55–85 medium range—review portfolio work and start with a scoped milestone to validate delivery.'
+        : 'Score in the 55–85 medium range—align on milestone checkpoints and deliverables before larger commitments.';
+    }
+
+    const arcLength = 257.61;
+    const dashOffset = +(arcLength * (1 - score / 100)).toFixed(2);
+    const angle = Math.PI * (1 - score / 100);
+    const dotX = +(110 + 82 * Math.cos(angle)).toFixed(1);
+    const dotY = +(108 - 82 * Math.sin(angle)).toFixed(1);
+
+    return {
+      score,
+      level,
+      color,
+      badgeClass,
+      arcLength,
+      dashOffset,
+      dotX,
+      dotY,
+      summary,
+      factors: [
+        {
+          label: 'Delivery Track Record',
+          value: totalContracts > 0 ? `${this.metrics.jobSuccess}% (${this.metrics.completed} done)` : 'New Freelancer',
+          statusClass: totalContracts > 0 && this.metrics.jobSuccess >= 80 ? 'text-success' : 'text-secondary'
+        },
+        {
+          label: 'Profile & Verification',
+          value: `${isVerified ? 'Verified' : 'Unverified'} · ${portfolioCount} portfolio`,
+          statusClass: isVerified ? 'text-success' : 'text-warning-dark'
+        },
+        {
+          label: 'AI Hiring Confidence',
+          value: confidenceLabel,
+          statusClass: confidenceClass
+        }
+      ]
+    };
+  }
+
+  refreshHiringRisk(): void {
+    this.isRefreshingRisk = true;
+    // Static UI preview — ready to wire to Gen AI hiring risk assessment endpoint
+    setTimeout(() => {
+      this.isRefreshingRisk = false;
+    }, 500);
+  }
+
+  // Financial Analytics stats with dummy fallback values for demo (ready for live finance summary API)
+  get financialAnalyticsStats(): { label: string; value: number; sub: string; valueClass: string; icon: string }[] {
+    const m = this.profileData?.metrics || {};
+
+    if (this.role === 'client') {
+      const funded = Number(m.totalFunded) || 45000;
+      const spent = Number(m.totalSpent) || 30000;
+      const fees = Math.round(spent * 0.1) || 3000;
+      const escrow = Number(m.escrowBalance) || 10000;
+      const pending = Math.max(0, funded - spent - escrow - fees) || 2000;
+      const available = Number(m.availableBalance) || 5000;
+
+      return [
+        { label: 'Total Funded', value: funded, sub: 'All-time deposits', valueClass: 'text-dark', icon: 'bi-bank' },
+        { label: 'Total Spent', value: spent, sub: 'Released to talent', valueClass: 'text-dark', icon: 'bi-cash-stack' },
+        { label: 'Taxes & Fees', value: fees, sub: '10% platform & GST', valueClass: 'text-danger', icon: 'bi-receipt' },
+        { label: 'Escrow Locked', value: escrow, sub: 'Active milestones', valueClass: 'text-warning-dark', icon: 'bi-shield-lock' },
+        { label: 'Pending Release', value: pending, sub: 'Awaiting approval', valueClass: 'text-secondary', icon: 'bi-hourglass-split' },
+        { label: 'Available Balance', value: available, sub: 'Ready to fund', valueClass: 'text-primary', icon: 'bi-wallet2' }
+      ];
+    }
+
+    const grossEarned = Number(m.totalEarnings) || 30000;
+    const taxesAndFees = Math.round(grossEarned * 0.075) || 2250;
+    const netEarned = Math.max(0, grossEarned - taxesAndFees);
+    const withdrawn = Number(m.localWithdrawals) || 15000;
+    const pendingPayout = 4500;
+    const available = Number(m.availableBalance) || Math.max(0, netEarned - withdrawn - pendingPayout) || 8250;
+
+    return [
+      { label: 'Gross Earned', value: grossEarned, sub: 'Before deductions', valueClass: 'text-dark', icon: 'bi-graph-up-arrow' },
+      { label: 'Net Earned', value: netEarned, sub: 'After fees & tax', valueClass: 'text-success', icon: 'bi-currency-rupee' },
+      { label: 'Taxes & Fees', value: taxesAndFees, sub: '7.5% platform & TDS', valueClass: 'text-danger', icon: 'bi-receipt' },
+      { label: 'Withdrawn', value: withdrawn, sub: 'Transferred to bank', valueClass: 'text-dark', icon: 'bi-bank' },
+      { label: 'Pending Payout', value: pendingPayout, sub: 'In processing', valueClass: 'text-warning-dark', icon: 'bi-clock-history' },
+      { label: 'Available Balance', value: available, sub: 'Ready to withdraw', valueClass: 'text-primary', icon: 'bi-wallet2' }
+    ];
+  }
+
+  // Static AI Finance Score & Earnings Target Summary for Freelancer profile (matches finance-overview)
+  get aiFinanceMetrics(): {
+    grossEarned: number;
+    fees: number;
+    netEarned: number;
+    rangeStart: number;
+    currentTarget: number;
+    nextTarget: number;
+    remainingToTarget: number;
+    financeScore: number;
+    retentionPercent: number;
+    recommendedNextContract: number;
+    estimatedContractsNeeded: number;
+    tierName: string;
+    scoreTierLabel: string;
+    scoreTierClass: string;
+    summary: string;
+  } {
+    const m = this.profileData?.metrics || {};
+    const grossEarned = Number(m.totalEarnings) || 30000;
+    const fees = Math.round(grossEarned * 0.075) || 2250;
+    const netEarned = Math.max(0, grossEarned - fees);
+
+    const tiers = [
+      { target: 100000, tier: 'First Milestone' },
+      { target: 250000, tier: 'Rising Pro' },
+      { target: 500000, tier: 'Top Earner' },
+      { target: 1000000, tier: 'Elite Freelancer' }
+    ];
+
+    let idx = tiers.findIndex(t => netEarned < t.target);
+    if (idx === -1) idx = tiers.length - 1;
+
+    const currentTarget = tiers[idx].target;
+    const rangeStart = idx > 0 ? tiers[idx - 1].target : 0;
+    const nextTarget = idx < tiers.length - 1 ? tiers[idx + 1].target : currentTarget * 2;
+    const financeScore = Math.min(100, Math.round((netEarned / currentTarget) * 100));
+    const remainingToTarget = Math.max(0, Math.round(currentTarget - netEarned));
+    const retentionPercent = grossEarned > 0 ? Math.round((netEarned / grossEarned) * 100) : 92;
+    const rawTarget = remainingToTarget > 0
+      ? Math.max(40000, Math.min(75000, Math.ceil((remainingToTarget / 1.5) / 5000) * 5000))
+      : 50000;
+    const recommendedNextContract = Math.max(50000, rawTarget);
+    const netPerRec = Math.round(recommendedNextContract * (retentionPercent / 100));
+    const estimatedContractsNeeded = remainingToTarget > 0
+      ? Math.max(1, Math.ceil(remainingToTarget / Math.max(10000, netPerRec)))
+      : 0;
+
+    let scoreTierLabel = 'Getting Started';
+    let scoreTierClass = 'risk-med';
+    if (financeScore >= 80) {
+      scoreTierLabel = 'Goal Crusher';
+      scoreTierClass = 'risk-low';
+    } else if (financeScore >= 40) {
+      scoreTierLabel = 'Building Momentum';
+      scoreTierClass = 'finance-tier-mid';
+    }
+
+    const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+    const summary = `You've retained ${fmt(netEarned)} net (${retentionPercent}% take-home) — ${financeScore}% toward ${fmt(currentTarget)}. Pitch full-scope ${fmt(recommendedNextContract)}+ milestone packages to close the remaining ${fmt(remainingToTarget)} in ~${estimatedContractsNeeded} contract${estimatedContractsNeeded > 1 ? 's' : ''}.`;
+
+    return {
+      grossEarned,
+      fees,
+      netEarned,
+      rangeStart,
+      currentTarget,
+      nextTarget,
+      remainingToTarget,
+      financeScore,
+      retentionPercent,
+      recommendedNextContract,
+      estimatedContractsNeeded,
+      tierName: tiers[idx].tier,
+      scoreTierLabel,
+      scoreTierClass,
+      summary
+    };
+  }
+
+  refreshFinanceAi(): void {
+    this.isRefreshingFinanceAi = true;
+    // Static UI preview — ready to wire to Gen AI finance coach endpoint
+    setTimeout(() => {
+      this.isRefreshingFinanceAi = false;
+    }, 500);
+  }
 
   get canViewPortfolioDetails(): boolean {
     return this.viewerRole === 'client' || (this.isPublicView && this.viewerRole !== 'freelancer');
