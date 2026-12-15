@@ -18,9 +18,9 @@
           <div class="assistant-meta">
             <div class="assistant-title-row">
               <h2 class="assistant-name">TalentHub AI</h2>
-              <span class="ai-pill">Assistant</span>
+              <span class="ai-pill">{{ currentContext.badgeLabel }}</span>
             </div>
-            <p class="assistant-subtitle">Online · Always ready to help</p>
+            <p class="assistant-subtitle">Online · {{ currentContext.pageLabel }}</p>
           </div>
         </div>
 
@@ -89,10 +89,10 @@
           </div>
         }
 
-        <!-- Quick Prompts on Fresh Conversation -->
-        @if (messages.length === 1 && !isTyping) {
+        <!-- Contextual Quick Prompts (Role + Route Aware) -->
+        @if (showSuggestions && !isTyping) {
           <div class="quick-prompts-section">
-            <span class="quick-prompts-label">Suggested questions</span>
+            <span class="quick-prompts-label">Suggested for {{ currentContext.pageLabel }}</span>
             <div class="quick-prompts-grid">
               @for (item of quickPrompts; track item.label) {
                 <button

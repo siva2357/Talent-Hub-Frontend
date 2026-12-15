@@ -22,6 +22,7 @@ export class ContractDiary implements OnInit, AfterViewInit {
   contractId: string = '';
   diary: any = null;
   isLoading: boolean = true;
+  isRefreshingSummary: boolean = false;
   error: string | null = null;
   userRole: string = '';
 
@@ -141,8 +142,107 @@ export class ContractDiary implements OnInit, AfterViewInit {
 
   getOverallProgress(): number {
     if (!this.diary || !this.diary.phases || this.diary.phases.length === 0) return 0;
-    const completed = this.diary.phases.filter((p: any) => p.status === 'approved').length;
+    const completed = this.diary.phases.filter((p: any) => {
+      const s = p.status?.toLowerCase();
+      return s === 'approved' || s === 'completed';
+    }).length;
     return Math.round((completed / this.diary.phases.length) * 100);
+  }
+
+  get progressMetrics(): {
+    totalPhases: number;
+    approvedCount: number;
+    activeCount: number;
+    pendingCount: number;
+    approvedPercent: number;
+    activePercent: number;
+    pendingPercent: number;
+    earnedPercent: number;
+    healthLabel: string;
+    healthClass: string;
+    nextStep: string;
+  } {
+    const phases: any[] = this.diary?.phases || [];
+    const totalPhases = phases.length;
+
+    const approvedCount = phases.filter(p => ['approved', 'completed'].includes(p.status?.toLowerCase())).length;
+    const activeCount = phases.filter(p => ['in-progress', 'submitted', 'under-review'].includes(p.status?.toLowerCase())).length;
+    const pendingCount = Math.max(0, totalPhases - approvedCount - activeCount);
+
+    const toPct = (count: number) => (totalPhases > 0 ? Math.round((count / totalPhases) * 100) : 0);
+
+    const budget = this.diary?.contractId?.estimatedBudget || 0;
+    const spent = this.diary?.contractId?.spent || 0;
+    const earnedPercent = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
+
+    const revisionPhase = phases.find(p => ['revision-requested', 'changes-requested'].includes(p.status?.toLowerCase()));
+    const inProgressPhase = phases.find(p => ['in-progress', 'pending', 'created'].includes(p.status?.toLowerCase()));
+    const submittedPhase = phases.find(p => ['submitted', 'under-review'].includes(p.status?.toLowerCase()));
+
+    let healthLabel = 'Awaiting Phases';
+    let healthClass = 'text-secondary';
+    let nextStep = 'Wait for the client to define the first milestone phase before submitting deliverables.';
+
+    if (totalPhases > 0) {
+      if (approvedCount === totalPhases) {
+        healthLabel = 'Completed';
+        healthClass = 'text-success';
+        nextStep = 'All contract phases are approved! Review your earnings and check your Client Feedback Report.';
+      } else if (revisionPhase) {
+        healthLabel = 'Revision Needed';
+        healthClass = 'text-warning';
+        nextStep = `Address the requested changes for "${revisionPhase.name}" and resubmit updated deliverables promptly.`;
+      } else if (inProgressPhase) {
+        healthLabel = 'In Progress';
+        healthClass = 'text-primary';
+        nextStep = `Complete and submit deliverables for "${inProgressPhase.name}" before its due date to unlock the next payout.`;
+      } else if (submittedPhase) {
+        healthLabel = 'Under Review';
+        healthClass = 'text-info';
+        nextStep = `"${submittedPhase.name}" is awaiting client review—stay available for any quick clarifications.`;
+      } else {
+        healthLabel = 'On Track';
+        healthClass = 'text-success';
+        nextStep = 'Keep delivering phases ahead of schedule to maintain strong client trust.';
+      }
+    }
+
+    return {
+      totalPhases,
+      approvedCount,
+      activeCount,
+      pendingCount,
+      approvedPercent: toPct(approvedCount),
+      activePercent: toPct(activeCount),
+      pendingPercent: toPct(pendingCount),
+      earnedPercent,
+      healthLabel,
+      healthClass,
+      nextStep
+    };
+  }
+
+  get aiProgressSummary(): string {
+    const m = this.progressMetrics;
+    const title = this.diary?.contractId?.contractTitle || 'this contract';
+
+    if (m.totalPhases === 0) {
+      return `No phases have been added to ${title} yet. Once the client sets up phases, AI will summarize your delivery pace, unlocked earnings, and next actions here.`;
+    }
+
+    if (m.approvedCount === m.totalPhases) {
+      return `Great work! You have completed 100% of ${title} across all ${m.totalPhases} phase(s), unlocking ${m.earnedPercent}% of the total contract budget.`;
+    }
+
+    return `You are ${this.getOverallProgress()}% through ${title} (${m.approvedCount} of ${m.totalPhases} phases approved), with ${m.activeCount} active/submitted phase(s) and ${m.earnedPercent}% of contract earnings released so far.`;
+  }
+
+  refreshAiSummary(): void {
+    this.isRefreshingSummary = true;
+    // Static UI preview — ready to wire to Gen AI freelancer contract progress endpoint
+    setTimeout(() => {
+      this.isRefreshingSummary = false;
+    }, 550);
   }
 
   isFunded(): boolean {

@@ -21,6 +21,7 @@ export class ContractProgress implements OnInit, AfterViewInit {
   contractId: string = '';
   diary: any = null;
   isLoading: boolean = true;
+  isRefreshingSummary: boolean = false;
   error: string | null = null;
   userRole: string = '';
 
@@ -140,8 +141,102 @@ export class ContractProgress implements OnInit, AfterViewInit {
   // Calculate percentage based on approved phases
   getOverallProgress(): number {
     if (!this.diary || !this.diary.phases || this.diary.phases.length === 0) return 0;
-    const completed = this.diary.phases.filter((p: any) => p.status === 'approved').length;
+    const completed = this.diary.phases.filter((p: any) => {
+      const s = p.status?.toLowerCase();
+      return s === 'approved' || s === 'completed';
+    }).length;
     return Math.round((completed / this.diary.phases.length) * 100);
+  }
+
+  get progressMetrics(): {
+    totalPhases: number;
+    approvedCount: number;
+    activeCount: number;
+    pendingCount: number;
+    approvedPercent: number;
+    activePercent: number;
+    pendingPercent: number;
+    budgetUsedPercent: number;
+    healthLabel: string;
+    healthClass: string;
+    nextStep: string;
+  } {
+    const phases: any[] = this.diary?.phases || [];
+    const totalPhases = phases.length;
+
+    const approvedCount = phases.filter(p => ['approved', 'completed'].includes(p.status?.toLowerCase())).length;
+    const activeCount = phases.filter(p => ['in-progress', 'submitted', 'under-review'].includes(p.status?.toLowerCase())).length;
+    const pendingCount = Math.max(0, totalPhases - approvedCount - activeCount);
+
+    const toPct = (count: number) => (totalPhases > 0 ? Math.round((count / totalPhases) * 100) : 0);
+
+    const budget = this.diary?.contractId?.estimatedBudget || 0;
+    const spent = this.diary?.contractId?.spent || 0;
+    const budgetUsedPercent = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
+
+    const submittedPhase = phases.find(p => ['submitted', 'under-review'].includes(p.status?.toLowerCase()));
+    const revisionPhase = phases.find(p => ['revision-requested', 'changes-requested'].includes(p.status?.toLowerCase()));
+
+    let healthLabel = 'Ready to Start';
+    let healthClass = 'text-secondary';
+    let nextStep = 'Create your first milestone phase to begin structured delivery tracking.';
+
+    if (totalPhases > 0) {
+      if (approvedCount === totalPhases) {
+        healthLabel = 'Completed';
+        healthClass = 'text-success';
+        nextStep = 'All planned phases are approved. Review final handover and submit client feedback.';
+      } else if (submittedPhase) {
+        healthLabel = 'Needs Review';
+        healthClass = 'text-primary';
+        nextStep = `Review the submitted deliverables for "${submittedPhase.name}" to release the milestone payment.`;
+      } else if (revisionPhase) {
+        healthLabel = 'In Revision';
+        healthClass = 'text-warning';
+        nextStep = `Follow up on requested changes for "${revisionPhase.name}" and verify the updated submission.`;
+      } else {
+        healthLabel = 'On Track';
+        healthClass = 'text-success';
+        nextStep = 'Monitor active phase progress and keep upcoming phase requirements aligned with your timeline.';
+      }
+    }
+
+    return {
+      totalPhases,
+      approvedCount,
+      activeCount,
+      pendingCount,
+      approvedPercent: toPct(approvedCount),
+      activePercent: toPct(activeCount),
+      pendingPercent: toPct(pendingCount),
+      budgetUsedPercent,
+      healthLabel,
+      healthClass,
+      nextStep
+    };
+  }
+
+  get aiProgressSummary(): string {
+    const m = this.progressMetrics;
+    const title = this.diary?.contractId?.contractTitle || 'this contract';
+
+    if (m.totalPhases === 0) {
+      return `No milestone phases have been added to ${title} yet. Once phases are created, AI will summarize delivery momentum, budget pace, and review priorities here.`;
+    }
+
+    if (m.approvedCount === m.totalPhases) {
+      return `${title} has reached 100% completion across all ${m.totalPhases} phase(s), with ${m.budgetUsedPercent}% of the estimated budget released smoothly.`;
+    }
+
+    return `${title} is ${this.getOverallProgress()}% complete (${m.approvedCount} of ${m.totalPhases} phases approved) with ${m.activeCount} active/in-review phase(s) and ${m.budgetUsedPercent}% of budget utilized so far.`;
+  }
+
+  refreshAiSummary(): void {
+    this.isRefreshingSummary = true;
+    // Static UI preview — ready to wire to Gen AI analytics endpoint
+    setTimeout(() => {
+      this.isRefreshingSummary = false;
+    }, 550);
   }
 
   // Add Phase Navigation

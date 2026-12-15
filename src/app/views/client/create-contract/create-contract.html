@@ -24,15 +24,18 @@
           <i class="bi bi-arrow-left fs-6"></i>
         </a>
         <div class="min-w-0">
-          <h1 class="fw-bold fs-4 mb-0 text-dark text-truncate">{{ editContractId ? 'Edit Contract' : 'Create New Contract' }}</h1>
-          <p class="text-muted small mb-0">{{ editContractId ? 'Update the details below to edit your contract' : 'Fill in the details below to create a new contract' }}</p>
+          <h1 class="fw-bold fs-4 mb-0 text-dark text-truncate">{{ editContractId ? 'Edit Contract' : 'Create New
+            Contract' }}</h1>
+          <p class="text-muted small mb-0">{{ editContractId ? 'Update the details below to edit your contract' : 'Fill
+            in the details below to create a new contract' }}</p>
         </div>
       </div>
 
       <!-- Basic Details -->
       <div class="mb-4">
         <div class="d-flex align-items-center gap-2 mb-3">
-          <div class="rounded-3 bg-primary bg-opacity-10 text-primary p-2 d-flex align-items-center justify-content-center"
+          <div
+            class="rounded-3 bg-primary bg-opacity-10 text-primary p-2 d-flex align-items-center justify-content-center"
             style="width: 36px; height: 36px;">
             <i class="bi bi-file-earmark-text fs-5"></i>
           </div>
@@ -41,147 +44,110 @@
 
         <div class="row g-3 g-md-4 mb-4">
           <div class="col-12 col-md-6">
-            <app-input-field
-              label="Contract Title"
-              type="text"
-              placeholder="Enter a clear contract title"
-              [required]="true"
-              [value]="contractForm.get('contractTitle')?.value"
+            <app-input-field label="Contract Title" type="text" placeholder="Enter a clear contract title"
+              [required]="true" [value]="contractForm.get('contractTitle')?.value"
               (valueChange)="contractForm.get('contractTitle')?.setValue($event); contractForm.get('contractTitle')?.markAsTouched(); contractForm.get('contractTitle')?.markAsDirty()"
               (blurred)="contractForm.get('contractTitle')?.markAsTouched()"
               [validation]="(contractForm.get('contractTitle')?.touched || contractForm.get('contractTitle')?.dirty) ? (contractForm.get('contractTitle')?.invalid ? 'error' : 'success') : 'none'"
-              errorMessage="Contract Title is required (min 5 chars, valid format)"
-            ></app-input-field>
+              errorMessage="Contract Title is required (min 5 chars, valid format)"></app-input-field>
           </div>
 
           <div class="col-12 col-md-6">
-            <app-input-field
-              label="Contract Type"
-              type="select"
-              placeholder="Select contract type"
-              [required]="true"
-              [options]="contractTypeOptions"
-              [value]="contractForm.get('contractType')?.value"
+            <app-input-field label="Contract Type" type="select" placeholder="Select contract type" [required]="true"
+              [options]="contractTypeOptions" [value]="contractForm.get('contractType')?.value"
               (valueChange)="contractForm.get('contractType')?.setValue($event); contractForm.get('contractType')?.markAsTouched(); contractForm.get('contractType')?.markAsDirty()"
               (blurred)="contractForm.get('contractType')?.markAsTouched()"
               [validation]="(contractForm.get('contractType')?.touched || contractForm.get('contractType')?.dirty) ? (contractForm.get('contractType')?.invalid ? 'error' : 'success') : 'none'"
-              errorMessage="Contract Type is required"
-            ></app-input-field>
+              errorMessage="Contract Type is required"></app-input-field>
           </div>
 
           <div class="col-12 col-md-6">
-            <app-input-field
-              label="Contract Category"
-              type="select"
-              placeholder="Select category"
-              [options]="contractCategoryOptions"
-              [value]="contractForm.get('contractCategory')?.value"
+            <app-input-field label="Contract Category" type="select" placeholder="Select category"
+              [options]="contractCategoryOptions" [value]="contractForm.get('contractCategory')?.value"
               (valueChange)="contractForm.get('contractCategory')?.setValue($event); contractForm.get('contractCategory')?.markAsTouched(); contractForm.get('contractCategory')?.markAsDirty()"
               (blurred)="contractForm.get('contractCategory')?.markAsTouched()"
-              [validation]="(contractForm.get('contractCategory')?.touched || contractForm.get('contractCategory')?.dirty) ? (contractForm.get('contractCategory')?.invalid ? 'error' : 'success') : 'none'"
-            ></app-input-field>
+              [validation]="(contractForm.get('contractCategory')?.touched || contractForm.get('contractCategory')?.dirty) ? (contractForm.get('contractCategory')?.invalid ? 'error' : 'success') : 'none'"></app-input-field>
           </div>
 
           <div class="col-12 col-md-6">
-            <app-input-field
-              label="Contract Subject"
-              type="select"
-              placeholder="Select subject"
-              [required]="true"
-              [options]="contractSubjectOptions"
-              [value]="contractForm.get('contractSubject')?.value"
+            <app-input-field label="Contract Subject" type="select" placeholder="Select subject" [required]="true"
+              [options]="contractSubjectOptions" [value]="contractForm.get('contractSubject')?.value"
               (valueChange)="contractForm.get('contractSubject')?.setValue($event); contractForm.get('contractSubject')?.markAsTouched(); contractForm.get('contractSubject')?.markAsDirty()"
               (blurred)="contractForm.get('contractSubject')?.markAsTouched()"
               [validation]="(contractForm.get('contractSubject')?.touched || contractForm.get('contractSubject')?.dirty) ? (contractForm.get('contractSubject')?.invalid ? 'error' : 'success') : 'none'"
-              errorMessage="Contract Subject is required"
-            ></app-input-field>
+              errorMessage="Contract Subject is required"></app-input-field>
           </div>
         </div>
 
         <div class="mb-4">
-          <app-rich-text-editor
-            formControlName="contractDescription"
-            label="Contract Description"
-            [required]="true"
-            placeholder="Describe the work, objectives, deliverables, and any important details..."
-            height="180px"
+          <div class="description-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <label class="form-label fw-semibold text-dark mb-0" style="font-size: 0.85rem;">
+              Contract Description
+              <span class="text-danger ms-1 fw-bold" style="color: #dc2626 !important;">*</span>
+            </label>
+
+            <app-button variant="ai" size="sm" [label]="isGeneratingDescription ? 'Generating...' : 'Use AI'"
+              [loading]="isGeneratingDescription" [disabled]="isGeneratingDescription"
+              title="Auto-generate description using Title, Type, Category & Subject"
+              (clicked)="generateDescriptionWithAI()">
+              @if (isGeneratingDescription) {
+              <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+              } @else {
+              <i class="bi bi-stars"></i>
+              }
+            </app-button>
+          </div>
+
+          <app-rich-text-editor formControlName="contractDescription" [required]="true"
+            placeholder="Describe the work, objectives, deliverables, and any important details..." height="180px"
             [validation]="(contractForm.get('contractDescription')?.touched || contractForm.get('contractDescription')?.dirty) ? (contractForm.get('contractDescription')?.invalid ? 'error' : 'success') : 'none'"
-            errorMessage="Contract Description is required"
-          ></app-rich-text-editor>
+            errorMessage="Contract Description is required"></app-rich-text-editor>
         </div>
 
         <div class="row g-3 g-md-4 mb-4">
           <div class="col-12 col-sm-6 col-md-6">
-            <app-input-field
-              label="Contract Start Date"
-              type="date"
-              placeholder="Select start date"
-              [required]="true"
+            <app-input-field label="Contract Start Date" type="date" placeholder="Select start date" [required]="true"
               [value]="contractForm.get('contractStartDate')?.value"
               (valueChange)="contractForm.get('contractStartDate')?.setValue($event); contractForm.get('contractStartDate')?.markAsTouched(); contractForm.get('contractStartDate')?.markAsDirty()"
               (blurred)="contractForm.get('contractStartDate')?.markAsTouched()"
               [validation]="(contractForm.get('contractStartDate')?.touched || contractForm.get('contractStartDate')?.dirty) ? (contractForm.get('contractStartDate')?.invalid ? 'error' : 'success') : 'none'"
-              errorMessage="Start Date is required"
-            ></app-input-field>
+              errorMessage="Start Date is required"></app-input-field>
           </div>
 
           <div class="col-12 col-sm-6 col-md-6">
-            <app-input-field
-              label="Contract End Date"
-              type="date"
-              placeholder="Select end date"
-              [required]="true"
+            <app-input-field label="Contract End Date" type="date" placeholder="Select end date" [required]="true"
               [value]="contractForm.get('contractEndDate')?.value"
               (valueChange)="contractForm.get('contractEndDate')?.setValue($event); contractForm.get('contractEndDate')?.markAsTouched(); contractForm.get('contractEndDate')?.markAsDirty()"
               (blurred)="contractForm.get('contractEndDate')?.markAsTouched()"
               [validation]="(contractForm.get('contractEndDate')?.touched || contractForm.get('contractEndDate')?.dirty) ? (contractForm.get('contractEndDate')?.invalid ? 'error' : 'success') : 'none'"
-              errorMessage="End Date is required"
-            ></app-input-field>
+              errorMessage="End Date is required"></app-input-field>
           </div>
 
           <div class="col-12 col-sm-6 col-md-6">
-            <app-input-field
-              label="Estimated Budget (₹)"
-              type="text"
-              placeholder="Enter total budget"
-              [required]="true"
+            <app-input-field label="Estimated Budget (₹)" type="text" placeholder="Enter total budget" [required]="true"
               [value]="contractForm.get('estimatedBudget')?.value"
               (valueChange)="contractForm.get('estimatedBudget')?.setValue($event); contractForm.get('estimatedBudget')?.markAsTouched(); contractForm.get('estimatedBudget')?.markAsDirty()"
               (blurred)="contractForm.get('estimatedBudget')?.markAsTouched()"
               [validation]="(contractForm.get('estimatedBudget')?.touched || contractForm.get('estimatedBudget')?.dirty) ? (contractForm.get('estimatedBudget')?.invalid ? 'error' : 'success') : 'none'"
-              errorMessage="Budget is required (min 30000, max 75000, numbers only)"
-            ></app-input-field>
+              errorMessage="Budget is required (min 30000, max 75000, numbers only)"></app-input-field>
           </div>
 
           <div class="col-12 col-sm-6 col-md-6">
-            <app-input-field
-              label="Contract Status"
-              type="select"
-              placeholder="Select status"
-              [options]="contractStatusOptions"
-              [value]="contractForm.get('status')?.value"
+            <app-input-field label="Contract Status" type="select" placeholder="Select status"
+              [options]="contractStatusOptions" [value]="contractForm.get('status')?.value"
               (valueChange)="contractForm.get('status')?.setValue($event); contractForm.get('status')?.markAsTouched(); contractForm.get('status')?.markAsDirty()"
               (blurred)="contractForm.get('status')?.markAsTouched()"
-              [validation]="(contractForm.get('status')?.touched || contractForm.get('status')?.dirty) ? (contractForm.get('status')?.invalid ? 'error' : 'success') : 'none'"
-            ></app-input-field>
+              [validation]="(contractForm.get('status')?.touched || contractForm.get('status')?.dirty) ? (contractForm.get('status')?.invalid ? 'error' : 'success') : 'none'"></app-input-field>
           </div>
         </div>
       </div>
 
       <!-- Action Buttons (Responsive in 1 row side-by-side with justify-content-between) -->
       <div class="d-flex justify-content-between align-items-center gap-3 pt-4 border-top mt-4">
-        <app-button
-          label="Cancel"
-          variant="secondary"
-          appearance="ghost"
-          routerLink="/manage-contract">
+        <app-button label="Cancel" variant="secondary" appearance="ghost" routerLink="/manage-contract">
         </app-button>
-        <app-button
-          [label]="editContractId ? 'Update Contract' : 'Create Contract'"
-          variant="primary"
-          type="submit"
-          [loading]="isSubmitting"
-          [disabled]="isSubmitting">
+        <app-button [label]="editContractId ? 'Update Contract' : 'Create Contract'" variant="primary" type="submit"
+          [loading]="isSubmitting" [disabled]="isSubmitting">
         </app-button>
       </div>
 

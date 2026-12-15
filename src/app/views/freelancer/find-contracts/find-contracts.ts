@@ -198,6 +198,7 @@ export class FindContracts implements OnInit {
   }
 
   applyFilters(): void {
+    this.isAIApplied = false;
     this.appliedFilters$.next({
       query: this.searchQuery,
       category: this.searchCategory,
@@ -206,10 +207,52 @@ export class FindContracts implements OnInit {
   }
 
   resetFilters(): void {
+    this.isAIApplied = false;
     this.searchQuery = '';
     this.searchCategory = 'all';
     this.searchBudget = '';
     this.applyFilters();
+  }
+
+  // Static AI Contract Match preview (will use uploaded resume + Gen AI matching API once resume is added)
+  runAiContractMatch(): void {
+    if (this.activeTab !== 'discover') {
+      this.activeTab = 'discover';
+    }
+
+    this.isAIMatching = true;
+
+    setTimeout(() => {
+      const source = this.rawContracts$.getValue() || [];
+      const matched = source
+        .map((c, index) => {
+          const score = this.computeStaticResumeMatchScore(c, index);
+          const matchCategory = score >= 80 ? 'High' : score >= 60 ? 'Average' : 'Low';
+          return {
+            ...this.mapToCardData(c),
+            matchPercentage: score,
+            matchCategory
+          };
+        })
+        .sort((a, b) => (b.matchPercentage ?? 0) - (a.matchPercentage ?? 0));
+
+      this.isAIApplied = true;
+      this.contracts = matched;
+      this.isAIMatching = false;
+    }, 600);
+  }
+
+  clearAiContractMatch(): void {
+    this.isAIApplied = false;
+    this.applyFilters();
+  }
+
+  private computeStaticResumeMatchScore(contract: Contract, index: number): number {
+    const titleLen = (contract.contractTitle || '').length;
+    const budgetBonus = (contract.estimatedBudget || 0) >= 40000 ? 6 : 2;
+    const baseScores = [94, 88, 82, 76, 69, 62, 54];
+    const base = baseScores[index % baseScores.length];
+    return Math.max(48, Math.min(97, base + ((titleLen % 5) - 2) + (budgetBonus > 4 ? 1 : 0)));
   }
 
   removeFilter(filterToRemove: { label: string, type: string, value: string }): void {

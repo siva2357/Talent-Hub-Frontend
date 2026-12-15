@@ -15,7 +15,7 @@ Chart.register(...registerables);
 @Component({
   selector: 'app-financial-summary',
   standalone: true,
-  imports: [CommonModule, StatCard, Table, Badge, Dropdown],
+  imports: [CommonModule, StatCard, Table, Badge, Button, Dropdown],
   templateUrl: './financial-summary.html',
   styleUrl: './financial-summary.css'
 })
@@ -30,6 +30,7 @@ export class FinancialSummary implements OnInit, AfterViewInit {
   contracts: any[] = [];
   invoices: any[] = [];
   loading: boolean = true;
+  isRefreshingAiSummary: boolean = false;
 
   statCards: StatCardData[] = [];
   columns: TableColumn[] = [];
@@ -54,6 +55,90 @@ export class FinancialSummary implements OnInit, AfterViewInit {
            (Number(this.stats.escrowBalance) || 0) +
            (Number(this.stats.platformFees) || 0) +
            (Number(this.stats.pendingPayments) || 0);
+  }
+
+  get aiFinanceInsights(): {
+    contractCount: number;
+    totalOutflow: number;
+    avgContractBudget: number;
+    suggestedNextInvest: number;
+    escrowAvailable: number;
+    pendingToFund: number;
+    feeRatePercent: number;
+    recommendations: { icon: string; title: string; text: string }[];
+    spendingTip: string;
+  } {
+    const totalSpent = Number(this.stats.totalSpent) || 0;
+    const escrowAvailable = Number(this.stats.escrowBalance) || 0;
+    const platformFees = Number(this.stats.platformFees) || 0;
+    const pendingToFund = Number(this.stats.pendingPayments) || 0;
+
+    const totalOutflow = totalSpent + platformFees;
+    const contractCount = Math.max(this.invoices.length, totalSpent > 0 ? 1 : 0);
+    const feeRatePercent = totalSpent > 0 ? Math.round((platformFees / totalSpent) * 1000) / 10 : 10;
+    const avgContractBudget = contractCount > 0 ? totalSpent / contractCount : 0;
+    const suggestedNextInvest = avgContractBudget > 0
+      ? Math.round((avgContractBudget + Math.max(10000, avgContractBudget * 0.33)) / 5000) * 5000
+      : 0;
+
+    const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+    const fmtExact = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    const recommendations = [
+      {
+        icon: 'bi-shield-check text-success',
+        title: 'Feedback-Driven Trust & Scaling',
+        text: avgContractBudget > 0
+          ? `If you are highly satisfied with your freelancer's submitted feedback on this ${fmt(avgContractBudget)} contract, you can confidently invest at least ${fmt(suggestedNextInvest)} on your next contract.`
+          : 'Once you complete a contract and submit freelancer feedback, AI will recommend how much you can safely invest in future projects.'
+      },
+      {
+        icon: 'bi-diagram-3-fill text-primary',
+        title: 'Structure Future Contracts',
+        text: `Split higher-value projects into 3 milestone phases (30% Setup, 40% Core Delivery, 30% QA) and include a ${feeRatePercent}% platform fee buffer.`
+      }
+    ];
+
+    let spendingTip = 'Complete and review your first contract to unlock feedback-based AI investment recommendations.';
+    if (pendingToFund > 0) {
+      spendingTip = `Fund your ${fmtExact(pendingToFund)} pending commitment first. For high-trust freelancers (based on your feedback), you can scale next contracts up to ${fmt(suggestedNextInvest)}+.`;
+    } else if (avgContractBudget > 0) {
+      spendingTip = `With ₹0.00 pending dues and a ${fmt(avgContractBudget)} current contract benchmark, strong freelancer feedback supports investing at least ${fmt(suggestedNextInvest)} in your next contract.`;
+    }
+
+    return {
+      contractCount,
+      totalOutflow,
+      avgContractBudget,
+      suggestedNextInvest,
+      escrowAvailable,
+      pendingToFund,
+      feeRatePercent,
+      recommendations,
+      spendingTip
+    };
+  }
+
+  get aiFinancialSummary(): string {
+    const totalSpent = Number(this.stats.totalSpent) || 0;
+    const fees = Number(this.stats.platformFees) || 0;
+    const insights = this.aiFinanceInsights;
+
+    if (this.totalDistributionAmount === 0) {
+      return 'No historical contract spend yet. Once you fund a contract and submit freelancer feedback, AI will show how much you can confidently invest in future contracts.';
+    }
+
+    const fmtExact = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+    return `You have spent ${fmtExact(totalSpent)} across ${insights.contractCount} contract(s) (+ ${fmtExact(fees)} platform fees). Based on your freelancer satisfaction & feedback, AI suggests you can confidently invest at least ${fmt(insights.suggestedNextInvest)} in your next contract.`;
+  }
+
+  refreshAiFinancialSummary(): void {
+    this.isRefreshingAiSummary = true;
+    // Static UI preview — ready to wire to Gen AI financial summary endpoint
+    setTimeout(() => {
+      this.isRefreshingAiSummary = false;
+    }, 550);
   }
 
   ngOnInit(): void {

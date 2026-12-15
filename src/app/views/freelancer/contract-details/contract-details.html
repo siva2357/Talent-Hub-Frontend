@@ -56,9 +56,9 @@
       </div>
     </div>
 
-    <div class="row g-4">
-      <!-- Left Main Content -->
-      <div class="col-lg-8">
+    <div class="row g-4 align-items-start">
+      <!-- Left Main Content (col-7) -->
+      <div class="col-12 col-lg-7">
 
         <!-- Project & Budget Details -->
         <div class="glass-card rounded-4 bg-white mb-4">
@@ -75,23 +75,59 @@
         </div>
 
         <!-- Description & Deliverables -->
-        <div class="row g-4 mb-4">
-          <div class="col-12">
-            <div class="glass-card rounded-4 bg-white h-100">
-              <div class="card-body p-3 p-sm-4">
-                <h2 class="fs-6 fw-bold mb-3 text-dark">Description</h2>
-                <p class="text-muted mb-0" style="font-size: 0.85rem; line-height: 1.6; white-space: pre-wrap;">{{
-                  contract.contractDescription }}</p>
-              </div>
+        <div class="glass-card rounded-4 bg-white mb-4">
+          <div class="card-body p-3 p-sm-4">
+            <h2 class="fs-6 fw-bold mb-3 text-dark">Description</h2>
+            <p class="text-muted mb-0" style="font-size: 0.85rem; line-height: 1.6; white-space: pre-wrap;">{{
+              contract.contractDescription }}</p>
+          </div>
+        </div>
+
+        <!-- About the Client (Left Side) -->
+        <div class="glass-card rounded-4 bg-white p-3 p-sm-4 mb-4">
+          <h3 class="fs-6 fw-bold text-dark mb-3 mb-sm-4 d-flex align-items-center gap-2"><i
+              class="bi bi-person text-primary"></i> About the Client</h3>
+
+          <div class="d-flex align-items-center gap-3 mb-4">
+            <div class="rounded-circle overflow-hidden flex-shrink-0" style="width: 48px; height: 48px;">
+              <img
+                [src]="'https://ui-avatars.com/api/?name=' + (contract.clientName || 'Client') + '&background=random'"
+                class="w-100 h-100" alt="Client Avatar">
             </div>
+            <div class="min-w-0 flex-grow-1">
+              <h4 class="fs-6 fw-bold text-dark mb-1 text-truncate">{{ contract.clientName }}</h4>
+              <app-badge [label]="contract.clientRole || 'Client'" variant="primary" appearance="subtle"
+                [rounded]="true"></app-badge>
+            </div>
+          </div>
+
+          <div class="d-flex flex-column gap-3 mb-2" style="font-size: 0.82rem;">
+            @if(contract.clientEmail) {
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <span class="text-muted d-flex align-items-center gap-2 flex-shrink-0"><i class="bi bi-envelope"></i> Email</span>
+              <span class="text-dark fw-semibold text-truncate">{{ contract.clientEmail }}</span>
+            </div>
+            }
+            @if(contract.industry) {
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <span class="text-muted d-flex align-items-center gap-2 flex-shrink-0"><i class="bi bi-building"></i> Industry</span>
+              <span class="text-dark fw-semibold text-truncate">{{ contract.industry }}</span>
+            </div>
+            }
+            @if(contract.website) {
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <span class="text-muted d-flex align-items-center gap-2 flex-shrink-0"><i class="bi bi-globe"></i> Website</span>
+              <a [href]="contract.website" target="_blank"
+                class="text-primary fw-semibold text-truncate text-decoration-none">Visit Site</a>
+            </div>
+            }
           </div>
         </div>
       </div>
 
-      <!-- Right Sidebar -->
-      <div class="col-lg-4">
+      <!-- Right Sidebar (col-5): Apply Action + AI Contract Risk & Summary -->
+      <div class="col-12 col-lg-5">
         <div class="d-flex flex-column gap-3 gap-sm-4">
-
 
           <!-- Action Banner -->
           @if (isApplied) {
@@ -122,66 +158,85 @@
           </div>
           }
 
-
-          <!-- About the Client -->
-          <div class="glass-card rounded-4 bg-white p-3 p-sm-4">
-            <h3 class="fs-6 fw-bold text-dark mb-3 mb-sm-4 d-flex align-items-center gap-2"><i
-                class="bi bi-person text-primary"></i> About the Client</h3>
-
-            <div class="d-flex align-items-center gap-3 mb-4">
-              <div class="rounded-circle overflow-hidden flex-shrink-0" style="width: 48px; height: 48px;">
-                <img
-                  [src]="'https://ui-avatars.com/api/?name=' + (contract.clientName || 'Client') + '&background=random'"
-                  class="w-100 h-100" alt="Client Avatar">
+          <!-- AI Contract Risk & Summary Analytics Card (Right Side) -->
+          <div class="glass-card ai-risk-card rounded-4 bg-white p-3 p-sm-4">
+            <div class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2 pb-3 mb-3 border-bottom border-light">
+              <div class="d-flex align-items-center gap-2 min-w-0">
+                <div class="ai-icon-badge flex-shrink-0">
+                  <i class="bi bi-stars"></i>
+                </div>
+                <div class="min-w-0">
+                  <h2 class="fs-6 fw-bold text-dark mb-0 text-truncate">AI Contract Risk &amp; Summary</h2>
+                  <span class="text-muted" style="font-size: 0.74rem;">Risk score, timeline &amp; delay likelihood</span>
+                </div>
               </div>
-              <div class="min-w-0 flex-grow-1">
-                <h4 class="fs-6 fw-bold text-dark mb-1 text-truncate">{{ contract.clientName }}</h4>
-                <app-badge [label]="contract.clientRole || 'Client'" variant="primary" appearance="subtle"
-                  [rounded]="true"></app-badge>
+
+              <app-button variant="outline-ai" size="xs"
+                [label]="isAnalyzingRisk ? 'Analyzing...' : 'Re-evaluate'"
+                [loading]="isAnalyzingRisk"
+                [disabled]="isAnalyzingRisk"
+                (clicked)="reEvaluateRisk()">
+                @if (isAnalyzingRisk) {
+                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                } @else {
+                <i class="bi bi-arrow-clockwise"></i>
+                }
+              </app-button>
+            </div>
+
+            <!-- Risk Score Overview Banner -->
+            <div class="ai-risk-banner p-3 rounded-3 mb-3">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="risk-pill" [ngClass]="aiRiskAnalysis.badgeClass">
+                    <i class="bi" [ngClass]="aiRiskAnalysis.icon"></i>
+                    <span>{{ aiRiskAnalysis.level }}</span>
+                  </span>
+                  <span class="text-muted small">Verdict: <strong class="text-dark">{{ aiRiskAnalysis.verdict }}</strong></span>
+                </div>
+
+                <div class="d-flex align-items-baseline gap-1">
+                  <span class="fw-bold" [ngClass]="aiRiskAnalysis.scoreTextClass" style="font-size: 1.05rem;">
+                    {{ aiRiskAnalysis.riskScore }}%
+                  </span>
+                  <span class="text-muted" style="font-size: 0.75rem;">Risk Index</span>
+                </div>
+              </div>
+
+              <div class="risk-meter-track">
+                <div class="risk-meter-fill" [ngClass]="aiRiskAnalysis.barClass" [style.width.%]="aiRiskAnalysis.riskScore"></div>
               </div>
             </div>
 
-            <div class="d-flex flex-column gap-3 mb-2" style="font-size: 0.8rem;">
-              @if(contract.clientEmail) {
-              <div class="d-flex justify-content-between align-items-center gap-2">
-                <span class="text-muted d-flex align-items-center gap-2 flex-shrink-0"><i class="bi bi-envelope"></i> Email</span>
-                <span class="text-dark fw-semibold text-truncate" style="max-width: 170px;">{{ contract.clientEmail
-                  }}</span>
-              </div>
-              }
-              @if(contract.industry) {
-              <div class="d-flex justify-content-between align-items-center gap-2">
-                <span class="text-muted d-flex align-items-center gap-2 flex-shrink-0"><i class="bi bi-building"></i> Industry</span>
-                <span class="text-dark fw-semibold text-truncate" style="max-width: 170px;">{{ contract.industry }}</span>
-              </div>
-              }
-              @if(contract.website) {
-              <div class="d-flex justify-content-between align-items-center gap-2">
-                <span class="text-muted d-flex align-items-center gap-2 flex-shrink-0"><i class="bi bi-globe"></i> Website</span>
-                <a [href]="contract.website" target="_blank"
-                  class="text-primary fw-semibold text-truncate text-decoration-none" style="max-width: 170px;">Visit
-                  Site</a>
+            <!-- AI Executive Risk Summary -->
+            <p class="text-secondary small mb-3 ai-risk-summary" style="line-height: 1.6;">
+              {{ aiRiskAnalysis.summary }}
+            </p>
+
+            <!-- 4-Factor Risk Breakdown (Vertical List) -->
+            <div class="d-flex flex-column gap-2 mb-3">
+              @for (factor of aiRiskAnalysis.factors; track factor.title) {
+              <div class="risk-factor-tile p-3 rounded-3">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                  <span class="fw-semibold text-dark small d-flex align-items-center gap-2">
+                    <i class="bi" [ngClass]="factor.icon"></i>
+                    {{ factor.title }}
+                  </span>
+                  <span class="factor-badge flex-shrink-0" [ngClass]="factor.badgeClass">{{ factor.status }}</span>
+                </div>
+                <p class="text-muted mb-0" style="font-size: 0.76rem; line-height: 1.45;">
+                  {{ factor.detail }}
+                </p>
               </div>
               }
             </div>
-          </div>
 
-          <!-- Quick Overview -->
-          <div class="glass-card rounded-4 bg-white p-3 p-sm-4">
-            <h3 class="fs-6 fw-bold text-dark mb-3 mb-sm-4">Quick Overview</h3>
-            <div class="d-flex flex-column gap-3" style="font-size: 0.8rem;">
-              <div class="d-flex justify-content-between align-items-center gap-2">
-                <span class="text-muted flex-shrink-0">Total Duration</span>
-                <span class="text-dark fw-semibold text-truncate text-end">{{ contract.totalDuration || 'Not Specified' }}</span>
-              </div>
-              <div class="d-flex justify-content-between align-items-center gap-2">
-                <span class="text-muted flex-shrink-0">Expected Start</span>
-                <span class="text-dark fw-semibold text-truncate text-end">{{ contract.contractStartDate | date:'mediumDate' }}</span>
-              </div>
-              <div class="d-flex justify-content-between align-items-center gap-2">
-                <span class="text-muted flex-shrink-0">Expected End</span>
-                <span class="text-dark fw-semibold text-truncate text-end">{{ contract.contractEndDate | date:'mediumDate' }}</span>
-              </div>
+            <!-- Freelancer Pre-Apply AI Tip -->
+            <div class="ai-tip-box p-2 px-3 rounded-3 d-flex align-items-start gap-2">
+              <i class="bi bi-lightbulb-fill text-warning mt-1 flex-shrink-0" style="font-size: 0.85rem;"></i>
+              <span class="text-muted" style="font-size: 0.78rem; line-height: 1.45;">
+                <strong class="text-dark">AI Tip Before Applying:</strong> {{ aiRiskAnalysis.advice }}
+              </span>
             </div>
           </div>
 

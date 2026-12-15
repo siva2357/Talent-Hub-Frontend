@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { Router } from '@angular/router';
 
-type ButtonVariant =
+export type ButtonVariant =
   | 'primary'
   | 'secondary'
   | 'success'
@@ -11,6 +11,7 @@ type ButtonVariant =
   | 'light'
   | 'dark'
   | 'link'
+  | 'ai'
   | 'outline-primary'
   | 'outline-secondary'
   | 'outline-success'
@@ -18,9 +19,10 @@ type ButtonVariant =
   | 'outline-warning'
   | 'outline-info'
   | 'outline-light'
-  | 'outline-dark';
+  | 'outline-dark'
+  | 'outline-ai';
 
-type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 @Component({
   selector: 'app-button',

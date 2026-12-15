@@ -20,6 +20,7 @@ import { PhaseDetails } from './phase-details/phase-details';
 import { TransactionHistory } from './transaction-history/transaction-history';
 import { CreateTicket } from '../shared/create-ticket/create-ticket';
 import { SubmitFeedback } from './submit-feedback/submit-feedback';
+import { MeetingAnalysisReport } from './meeting-analysis-report/meeting-analysis-report';
 
 export const CLIENT_ROUTES: Routes = [
   { path: 'dashboard', component: Dashboard },
@@ -41,6 +42,8 @@ export const CLIENT_ROUTES: Routes = [
   { path: 'phase-details/:id', component: PhaseDetails },
   { path: 'transaction-history', component: TransactionHistory },
   { path: 'meet-page', component: MeetPage },
+  { path: 'meeting-analysis-report', component: MeetingAnalysisReport },
+  { path: 'meeting-analysis-report/:id', component: MeetingAnalysisReport },
   { path: 'chat-page', component: ChatPage },
   { path: 'submit-feedback/:id', component: SubmitFeedback }
 ];

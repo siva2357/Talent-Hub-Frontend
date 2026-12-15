@@ -20,6 +20,22 @@
         <p class="text-muted small mb-0">Discover and explore contract opportunities that match your skills.</p>
       </div>
 
+      <div>
+        <app-button
+          variant="ai"
+          size="md"
+          [label]="isAIMatching ? 'Matching Resume...' : 'AI Contract Match'"
+          [loading]="isAIMatching"
+          [disabled]="isAIMatching || isLoading"
+          title="Match open contracts to your resume and skills with AI"
+          (clicked)="runAiContractMatch()">
+          @if (isAIMatching) {
+            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+          } @else {
+            <i class="bi bi-stars"></i>
+          }
+        </app-button>
+      </div>
     </div>
 
     <!-- Tabs -->
@@ -76,6 +92,24 @@
           <app-chip [label]="filter.label" [showClose]="true" (removed)="removeFilter(filter)">
           </app-chip>
           }
+        </div>
+        }
+
+        @if (isAIApplied && activeTab === 'discover') {
+        <div class="ai-match-banner d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2 mt-3 p-3 rounded-3">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-file-earmark-person-fill ai-banner-icon"></i>
+            <div class="small">
+              <strong class="text-dark">AI Contract Match Active</strong>
+              <span class="text-muted ms-1">Showing contracts ranked by static resume &amp; skill relevance preview.</span>
+            </div>
+          </div>
+          <app-button
+            variant="outline-ai"
+            size="xs"
+            label="Clear AI Match"
+            (clicked)="clearAiContractMatch()">
+          </app-button>
         </div>
         }
       </div>

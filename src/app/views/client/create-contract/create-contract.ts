@@ -43,6 +43,7 @@ export class CreateContract implements OnInit {
 
   isSubmitting = false;
   isLoading = false;
+  isGeneratingDescription = false;
 
   editContractId: string | null = null;
   cachedContractData: any = null;
@@ -272,6 +273,81 @@ export class CreateContract implements OnInit {
       weeks,
       approxMonths
     };
+  }
+
+  // =========================================================
+  // AI DESCRIPTION AUTO-GENERATION (STATIC PREVIEW / READY FOR GEN AI API)
+  // =========================================================
+
+  generateDescriptionWithAI(): void {
+    const title = (this.contractForm.get('contractTitle')?.value || '').trim();
+    const typeVal = this.contractForm.get('contractType')?.value || '';
+    const categoryVal = this.contractForm.get('contractCategory')?.value || '';
+    const subjectVal = this.contractForm.get('contractSubject')?.value || '';
+
+    if (!title || !typeVal || !subjectVal) {
+      this.contractForm.get('contractTitle')?.markAsTouched();
+      this.contractForm.get('contractType')?.markAsTouched();
+      this.contractForm.get('contractSubject')?.markAsTouched();
+      this.toastService.show(
+        'Please fill Contract Title, Type, and Subject first to generate a description with AI.',
+        'warning'
+      );
+      return;
+    }
+
+    const typeLabel = this.getOptionLabel(this.contractTypeOptions, typeVal);
+    const categoryLabel = categoryVal
+      ? this.getOptionLabel(this.contractCategoryOptions, categoryVal)
+      : '';
+    const subjectLabel = this.getOptionLabel(this.contractSubjectOptions, subjectVal);
+
+    this.isGeneratingDescription = true;
+
+    // Static preview generation — ready to replace with Gen AI backend service call
+    setTimeout(() => {
+      const safeTitle = this.escapeHtml(title);
+      const safeType = this.escapeHtml(typeLabel);
+      const safeCategory = this.escapeHtml(categoryLabel);
+      const safeSubject = this.escapeHtml(subjectLabel);
+
+      const categoryPart = safeCategory ? ` in the <strong>${safeCategory}</strong> domain` : '';
+      const generatedHtml = `
+        <p>We are looking for a skilled freelancer for <strong>${safeTitle}</strong> (${safeType})${categoryPart}, focusing on <strong>${safeSubject}</strong>.</p>
+        <p><strong>Key Objectives &amp; Deliverables:</strong></p>
+        <ul>
+          <li>Plan, design, and deliver high-quality work aligned with <strong>${safeSubject}</strong> best practices.</li>
+          <li>Share regular progress updates and milestone deliverables via the TalentHub Contract Diary.</li>
+          <li>Collaborate closely on reviews, feedback iterations, and final handover documentation.</li>
+        </ul>
+        <p><strong>What We're Looking For:</strong></p>
+        <ul>
+          <li>Proven experience in ${safeSubject}${safeCategory ? ` and ${safeCategory}` : ''} with a strong portfolio.</li>
+          <li>Clear communication, reliable timelines, and commitment to quality delivery.</li>
+        </ul>
+      `.trim();
+
+      const descControl = this.contractForm.get('contractDescription');
+      descControl?.setValue(generatedHtml);
+      descControl?.markAsDirty();
+      descControl?.markAsTouched();
+
+      this.isGeneratingDescription = false;
+      this.toastService.show('Contract description generated with AI!', 'success');
+    }, 650);
+  }
+
+  private escapeHtml(value: string): string {
+    return value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  private getOptionLabel(options: InputOption[], value: string): string {
+    return options.find(opt => opt.value === value)?.label || value;
   }
 
   // =========================================================

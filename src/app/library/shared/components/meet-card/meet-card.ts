@@ -22,8 +22,17 @@ export class MeetCard {
   @Input()
   interview!: MeetCardData;
 
+  @Input()
+  personLabel = 'Interview with';
+
+  @Input()
+  showAiAnalysis = false;
+
   @Output()
   join = new EventEmitter<MeetCardData>();
+
+  @Output()
+  viewAnalysis = new EventEmitter<MeetCardData>();
 
   get statusVariant(): 'success' | 'primary' | 'info' | 'danger' | 'warning' | 'secondary' {
     switch (this.interview?.interview?.status?.toLowerCase()) {
@@ -118,6 +127,10 @@ export class MeetCard {
     const targetUrl = link.startsWith('http') ? link : `https://${link}`;
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
     this.join.emit(this.interview);
+  }
+
+  onViewAnalysis(): void {
+    this.viewAnalysis.emit(this.interview);
   }
 
 }

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { AiChatbot } from './ai-chatbot';
 
@@ -8,9 +9,9 @@ describe('AiChatbot', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [AiChatbot]
-    })
-    .compileComponents();
+      imports: [AiChatbot],
+      providers: [provideRouter([])]
+    }).compileComponents();
 
     fixture = TestBed.createComponent(AiChatbot);
     component = fixture.componentInstance;

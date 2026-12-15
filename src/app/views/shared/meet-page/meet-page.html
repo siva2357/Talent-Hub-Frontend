@@ -15,16 +15,45 @@
   <!-- Main Content -->
   <div class="dashboard-content position-relative mx-auto">
 
-    <!-- Header -->
-    <header class="page-header">
-      <h1>Your Meetings</h1>
-      <p>Manage your upcoming and past job interview meetings.</p>
+    <!-- Header & Tabs -->
+    <header class="page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+      <div>
+        <h1>Your Meetings</h1>
+        <p>Manage contract progress syncs, job interviews, and AI meeting analysis reports.</p>
+      </div>
+
+      <!-- Tab Switcher: Contract Meetings vs Interview Meetings -->
+      <div class="meet-tabs-bar" role="tablist" aria-label="Meeting categories">
+        <button
+          type="button"
+          role="tab"
+          class="meet-tab-btn"
+          [class.active]="activeTab === 'contract'"
+          [attr.aria-selected]="activeTab === 'contract'"
+          (click)="setTab('contract')">
+          <i class="bi bi-kanban"></i>
+          <span>Contract Meetings</span>
+          <span class="tab-count">{{ contractMeetings.length }}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          class="meet-tab-btn"
+          [class.active]="activeTab === 'interview'"
+          [attr.aria-selected]="activeTab === 'interview'"
+          (click)="setTab('interview')">
+          <i class="bi bi-person-video2"></i>
+          <span>Interview Meetings</span>
+          <span class="tab-count">{{ interviewMeetings.length }}</span>
+        </button>
+      </div>
     </header>
 
-    <!-- Meetings -->
+    <!-- Meetings Grid -->
     <div class="row meetings-grid">
 
-      @if (isLoading) {
+      @if (isLoading && activeTab === 'interview') {
       <div class="col-12">
         <div class="loading-state">
           <div class="spinner-border text-primary" role="status">
@@ -32,27 +61,30 @@
           </div>
         </div>
       </div>
+      } @else {
 
-      }
-      <!-- Loading -->
-
-
-      <!-- Meeting Cards -->
-      @for (meeting of interviews; track meeting._id) {
-
+      @for (meeting of displayedMeetings; track meeting._id) {
       <div class="col-12 col-md-6 col-xl-4 meeting-column">
-        <app-meet-card [interview]="meeting" (join)="onJoin($event)">
+        <app-meet-card
+          [interview]="meeting"
+          [personLabel]="activeTab === 'contract' ? 'Contract Sync with' : 'Interview with'"
+          [showAiAnalysis]="isClient"
+          (join)="onJoin($event)"
+          (viewAnalysis)="onViewAnalysis($event)">
         </app-meet-card>
       </div>
-
       } @empty {
-
-      <div *ngIf="!isLoading" class="col-12">
+      <div class="col-12">
         <div class="empty-state">
           <i class="bi bi-calendar-x"></i>
-          <p>No meetings or interviews scheduled at this time.</p>
+          <p>
+            {{ activeTab === 'contract'
+              ? 'No contract progress meetings scheduled yet.'
+              : 'No interview meetings scheduled at this time.' }}
+          </p>
         </div>
       </div>
+      }
 
       }
 

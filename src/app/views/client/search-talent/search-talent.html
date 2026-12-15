@@ -56,6 +56,12 @@
           </app-input-field>
         </div>
 
+        <div>
+          <app-input-field label="Scoring Range" type="select" [options]="scoringRangeOptions"
+            [value]="selectedScoringRange" (valueChange)="selectedScoringRange = $event">
+          </app-input-field>
+        </div>
+
       </div>
 
 
@@ -65,6 +71,20 @@
         </app-button>
 
         <app-button label="Clear All" variant="outline-secondary" (clicked)="resetManualFilters()">
+        </app-button>
+
+        <app-button
+          class="ai-match-btn"
+          variant="ai"
+          [label]="isAiMatching ? 'Matching...' : 'AI Smart Matching'"
+          [loading]="isAiMatching"
+          [disabled]="isAiMatching"
+          (clicked)="runAiSmartMatching()">
+          @if (isAiMatching) {
+            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+          } @else {
+            <i class="bi bi-stars"></i>
+          }
         </app-button>
 
       </div>
