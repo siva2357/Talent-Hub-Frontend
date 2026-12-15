@@ -3,7 +3,9 @@ import {
   EventEmitter,
   forwardRef,
   Input,
-  Output
+  OnChanges,
+  Output,
+  SimpleChanges
 } from '@angular/core';
 
 import {
@@ -36,7 +38,13 @@ export type {
     }
   ]
 })
-export class InputField implements ControlValueAccessor {
+export class InputField implements ControlValueAccessor, OnChanges {
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['value'] && changes['value'].currentValue !== undefined) {
+      this.value = changes['value'].currentValue ?? '';
+    }
+  }
 
   @Input() label: string = 'Email address';
 
@@ -220,8 +228,22 @@ export class InputField implements ControlValueAccessor {
   }
 
   // =========================================================
-  // Validation
+  // Validation & Label Helpers
   // =========================================================
+
+  cleanLabel(label: string): string {
+    if (!label) return '';
+    return label.replace(/\s*\*+\s*$/, '').trim();
+  }
+
+  hasAsterisk(label: string): boolean {
+    if (!label) return false;
+    return /\*\s*$/.test(label.trim());
+  }
+
+  get isFieldRequired(): boolean {
+    return this.required || this.hasAsterisk(this.label);
+  }
 
   get validationMessage(): string {
     if (this.validation === 'error') {

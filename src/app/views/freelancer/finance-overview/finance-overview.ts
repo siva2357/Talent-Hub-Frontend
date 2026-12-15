@@ -84,7 +84,7 @@ export class FinanceOverview implements OnInit, AfterViewInit {
           let tPendingWithdrawal = 0;
 
           res.report.forEach((contract: any) => {
-            tEarned += (contract.budget || contract.earned || 0); // "total earned equals total contract budget"
+            tEarned += (contract.earned !== undefined ? contract.earned : (contract.budget || 0));
             tWithdrawn += (contract.netWithdrawnAmount || 0);
             tPlatformFees += (contract.platformFeesDeducted || 0);
             tPendingWithdrawal += (contract.pendingWithdrawnAmount || 0);
@@ -98,14 +98,12 @@ export class FinanceOverview implements OnInit, AfterViewInit {
             totalReceived: tReceived,
             withdrawnAmount: tWithdrawn,
             pendingWithdrawal: tPendingWithdrawal,
-            availableBalance: tReceived - tWithdrawn - tPendingWithdrawal // net received - net withdrawn
+            availableBalance: Math.max(0, Math.round((tReceived - tWithdrawn - tPendingWithdrawal) * 100) / 100)
           };
 
           const formatCurrency = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(val);
 
           this.statCardsData = [
-            { title: 'TOTAL EARNED', value: formatCurrency(tEarned), icon: 'bi bi-wallet2' },
-            { title: 'PLATFORM FEES', value: formatCurrency(tPlatformFees), icon: 'bi bi-tag' },
             { title: 'TOTAL RECEIVED', value: formatCurrency(tReceived), icon: 'bi bi-box-arrow-in-down' },
             { title: 'WITHDRAWN AMOUNT', value: formatCurrency(tWithdrawn), icon: 'bi bi-bank' },
             { title: 'PENDING WITHDRAWAL', value: formatCurrency(tPendingWithdrawal), icon: 'bi bi-clock-history' },
@@ -136,7 +134,9 @@ export class FinanceOverview implements OnInit, AfterViewInit {
   withdraw(contract: any): void {
     if (!contract || (!contract.contractId && !contract._id)) return;
 
-    const available = (contract.receivedAmount || 0) - (contract.grossWithdrawnAmount || contract.withdrawnAmount || 0);
+    const available = (contract.balance !== undefined && contract.balance !== null)
+      ? contract.balance
+      : ((contract.receivedAmount || 0) - (contract.grossWithdrawnAmount || contract.withdrawnAmount || 0));
     if (available <= 0) {
       alert('No funds available to withdraw for this contract.');
       return;
@@ -220,10 +220,10 @@ export class FinanceOverview implements OnInit, AfterViewInit {
     const items: DropdownItem[] = [];
 
     if (row.status?.toLowerCase() === 'completed') {
-      const pending = row.pendingWithdrawnAmount || 0;
+      const pending = row.grossPendingWithdrawnAmount || row.pendingWithdrawnAmount || 0;
       const received = row.receivedAmount || 0;
       const grossWithdrawn = row.grossWithdrawnAmount || row.withdrawnAmount || 0;
-      const available = received - grossWithdrawn;
+      const available = (row.balance !== undefined && row.balance !== null) ? row.balance : (received - grossWithdrawn);
 
       let hasWithdrawnSuccessfully = false;
 

@@ -9,6 +9,7 @@ import { UploadBucket, UploadSection } from '../../../core/enums/upload.enum';
 import { Button } from '../../../library/ui/components/button/button';
 import { FileUpload } from '../../../library/shared/components/file-upload/file-upload';
 import { FilePreview } from '../../../library/shared/components/file-preview/file-preview';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-legal-contract-acceptance',
@@ -44,7 +45,7 @@ export class LegalContractAcceptance implements OnInit {
   ) { }
 
   getSafePdfUrl(): SafeResourceUrl {
-    const url = `http://localhost:5000/api/offers/${this.offerId}/pdf`;
+    const url = `${environment.apiGatewayUrl}/offers/${this.offerId}/pdf`;
     return this.sanitizer.bypassSecurityTrustResourceUrl(url);
   }
 
@@ -88,6 +89,33 @@ export class LegalContractAcceptance implements OnInit {
   onUploadComplete(url: string): void {
     this.isUploading = false;
     this.uploadedSignatureUrl = url;
+  }
+
+  onUploadError(errorMsg: string): void {
+    this.isUploading = false;
+    this.signatureFile = null;
+    this.signaturePreview = null;
+    this.uploadedSignatureUrl = '';
+    alert(errorMsg || 'Failed to upload signature. Please try again.');
+  }
+
+  removeSignature(): void {
+    this.signatureFile = null;
+    this.signaturePreview = null;
+    this.uploadedSignatureUrl = '';
+    this.isUploading = false;
+  }
+
+  navigateToOffer(): void {
+    this.router.navigate(['/view-contract-offer', this.offerId]);
+  }
+
+  cancel(): void {
+    this.router.navigate(['/view-contract-offer', this.offerId]);
+  }
+
+  openPlatformPolicies(): void {
+    window.open('/terms', '_blank');
   }
 
   acceptContract(): void {

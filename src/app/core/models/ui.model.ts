@@ -50,6 +50,10 @@ export interface TimelineStep {
   description?: string;
   status: TimelineStatus;
   icon?: string;
+  customClass?: string;
+  id?: number;
+  key?: string;
+  date?: string | null;
 }
 
 export interface StatCardData {
@@ -85,3 +89,4 @@ export interface ToastConfig {
   type?: 'success' | 'error' | 'warning' | 'info';
   duration?: number;
 }
+

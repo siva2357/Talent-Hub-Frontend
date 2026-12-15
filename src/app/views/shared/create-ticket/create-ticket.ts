@@ -3,7 +3,6 @@ import { RouterModule, Router } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { SupportService } from '../../../core/services/support.service';
-import { FileService } from '../../../core/services/file.service';
 import { UploadBucket, UploadSection } from '../../../core/enums/upload.enum';
 import { AuthService } from '../../../core/services/auth.service';
 import { TokenService } from '../../../core/services/token.service';
@@ -11,21 +10,27 @@ import { FileUpload } from '../../../library/shared/components/file-upload/file-
 import { FilePreview } from '../../../library/shared/components/file-preview/file-preview';
 import { Button } from '../../../library/ui/components/button/button';
 import { InputField } from '../../../library/ui/components/input-field/input-field';
+import { RichTextEditor } from '../../../library/shared/components/rich-text-editor/rich-text-editor';
 
 @Component({
   selector: 'app-create-ticket',
   standalone: true,
-  imports: [RouterModule, ReactiveFormsModule, CommonModule, FileUpload, FilePreview, Button, InputField],
+  imports: [RouterModule, ReactiveFormsModule, CommonModule, FileUpload, FilePreview, Button, InputField, RichTextEditor],
   templateUrl: './create-ticket.html',
   styleUrl: './create-ticket.css'
 })
 export class CreateTicket implements OnInit {
   ticketForm!: FormGroup;
-  attachments: {name: string, url: string}[] = [];
+  attachments: { name: string, url: string }[] = [];
   isSubmitting = false;
 
   uploadBucket = UploadBucket;
   uploadSection = UploadSection;
+
+  get targetBucket(): UploadBucket {
+    const role = this.tokenService.getRole()?.toLowerCase();
+    return role === 'freelancer' ? UploadBucket.FreelancerData : UploadBucket.ClientData;
+  }
 
   categoryOptions = [
     { label: 'General Support', value: 'General Support' },
@@ -41,11 +46,10 @@ export class CreateTicket implements OnInit {
   constructor(
     private fb: FormBuilder,
     private supportService: SupportService,
-    private fileService: FileService,
     private authService: AuthService,
     private tokenService: TokenService,
     private router: Router
-  ) {}
+  ) { }
 
   ngOnInit() {
     this.ticketForm = this.fb.group({
@@ -59,6 +63,25 @@ export class CreateTicket implements OnInit {
     this.ticketForm.patchValue({ category });
   }
 
+  getValidationState(fieldName: string): 'none' | 'success' | 'error' {
+    const control = this.ticketForm?.get(fieldName);
+    if (!control || !control.touched) return 'none';
+    return control.invalid ? 'error' : 'none';
+  }
+
+  getErrorMessage(fieldName: string): string {
+    const control = this.ticketForm?.get(fieldName);
+    if (!control || !control.touched || !control.errors) return '';
+    if (control.errors['required']) {
+      const fieldTitle = fieldName.charAt(0).toUpperCase() + fieldName.slice(1);
+      return `${fieldTitle} is required`;
+    }
+    if (control.errors['maxlength']) {
+      return `Maximum length exceeded`;
+    }
+    return 'Invalid field';
+  }
+
   onUploadComplete(url: string) {
     if (this.attachments.length < 5) { // max 5 files
       const filename = url.split('/').pop() || 'attachment';
@@ -70,6 +93,13 @@ export class CreateTicket implements OnInit {
     this.attachments.splice(index, 1);
   }
 
+  downloadAttachment(file: any) {
+    const url = file?.fileUrl || file?.url;
+    if (url) {
+      window.open(url, '_blank');
+    }
+  }
+
   async onSubmit() {
     if (this.ticketForm.invalid) {
       this.ticketForm.markAllAsTouched();
@@ -77,7 +107,7 @@ export class CreateTicket implements OnInit {
     }
 
     this.isSubmitting = true;
-    
+
     try {
       const formValue = this.ticketForm.value;
       const payload = {
@@ -89,7 +119,7 @@ export class CreateTicket implements OnInit {
 
       await this.supportService.createTicket(payload).toPromise();
       this.router.navigate(['/contact-support']);
-      
+
     } catch (error) {
       console.error('Error creating ticket', error);
       alert('Failed to create ticket. Please try again.');

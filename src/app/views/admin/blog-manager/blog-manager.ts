@@ -24,6 +24,8 @@ import {
 } from '../../../library/ui/components/dropdown/dropdown';
 import { Badge } from '../../../library/ui/components/badge/badge';
 import { MasterDataService } from '../../../core/services/master-data.service';
+import { ModalService } from '../../../core/services/ui/modal.service';
+import { ToastService } from '../../../core/services/ui/toast.service';
 
 import {
   BehaviorSubject,
@@ -109,6 +111,7 @@ export class BlogManager
   localSearchQuery = '';
   localSelectedCategory = 'All Categories';
 
+  blogs$!: Observable<any[]>;
   paginatedBlogs$!: Observable<any[]>;
 
   totalItems = 0;
@@ -131,7 +134,9 @@ export class BlogManager
   constructor(
     private blogService: BlogService,
     private masterDataService: MasterDataService,
-    private router: Router
+    private router: Router,
+    private modalService: ModalService,
+    private toastService: ToastService
   ) { }
 
   // =========================================================
@@ -178,79 +183,41 @@ export class BlogManager
     // RxJS filter + pagination pipeline
     // -------------------------------------------------------
 
-    this.paginatedBlogs$ = combineLatest([
+    this.blogs$ = combineLatest([
       this.rawBlogs$,
-
-      this.searchQuery$.pipe(
-        debounceTime(300)
-      ),
-
-      this.selectedCategory$,
-      this.currentPage$,
-      this.pageSize$
-
+      this.searchQuery$.pipe(debounceTime(300)),
+      this.selectedCategory$
     ]).pipe(
+      map(([rawBlogs, search, category]) => {
+        let filtered = [...rawBlogs];
 
-      map(
-        ([
-          rawBlogs,
-          search,
-          category,
-          page,
-          size
-        ]) => {
-
-          let filtered = [...rawBlogs];
-
-          // Search
-          if (search) {
-
-            const q = search.toLowerCase();
-
-            filtered = filtered.filter((blog) =>
-              (blog.title &&
-                blog.title
-                  .toLowerCase()
-                  .includes(q)) ||
-
-              (blog.content &&
-                blog.content
-                  .toLowerCase()
-                  .includes(q))
-            );
-          }
-
-          // Category
-          if (
-            category &&
-            category !== 'All Categories'
-          ) {
-
-            filtered = filtered.filter(
-              (blog) =>
-                blog.category === category
-            );
-          }
-
-          // Total
-          this.totalItems = filtered.length;
-
-          // Active filters
-          this.updateActiveFilters(
-            search,
-            category
-          );
-
-          // Pagination
-          const start =
-            (page - 1) * size;
-
-          return filtered.slice(
-            start,
-            start + size
+        if (search) {
+          const q = search.toLowerCase();
+          filtered = filtered.filter((blog) =>
+            (blog.title && blog.title.toLowerCase().includes(q)) ||
+            (blog.content && blog.content.toLowerCase().includes(q))
           );
         }
-      )
+
+        if (category && category !== 'All Categories') {
+          filtered = filtered.filter((blog) => blog.category === category);
+        }
+
+        this.totalItems = filtered.length;
+        this.updateActiveFilters(search, category);
+        return filtered;
+      })
+    );
+
+    this.paginatedBlogs$ = combineLatest([
+      this.blogs$,
+      this.currentPage$,
+      this.pageSize$
+    ]).pipe(
+      map(([filtered, page, size]) => {
+        const start = (page - 1) * size;
+        return filtered.slice(start, start + size);
+      })
     );
 
     // Fetch blogs
@@ -262,52 +229,46 @@ export class BlogManager
   // =========================================================
 
   ngAfterViewInit(): void {
-
-    this.columns = [
-
-      {
-        field: 'index',
-        headerName: 'S.No',
-        cellTemplate: this.indexTpl,
-        width: 60
-      },
-
-      {
-        field: 'blogBanner',
-        headerName: 'Media',
-        cellTemplate: this.mediaTpl,
-        width: 100
-      },
-
-      {
-        field: 'title',
-        headerName: 'Blog Title',
-        cellTemplate: this.titleTpl,
-        flexGrow: 1
-      },
-
-      {
-        field: 'category',
-        headerName: 'Category',
-        cellTemplate: this.categoryTpl,
-        width: 150
-      },
-
-      {
-        field: 'createdAt',
-        headerName: 'Created',
-        cellTemplate: this.createdTpl,
-        width: 150
-      },
-
-      {
-        field: 'actions',
-        headerName: 'Actions',
-        cellTemplate: this.actionsTpl,
-        width: 100
-      }
-
-    ];
+    setTimeout(() => {
+      this.columns = [
+        {
+          field: 'index',
+          headerName: 'S.No',
+          cellTemplate: this.indexTpl,
+          width: 70
+        },
+        {
+          field: 'blogBanner',
+          headerName: 'Media',
+          cellTemplate: this.mediaTpl,
+          width: 100
+        },
+        {
+          field: 'title',
+          headerName: 'Blog Title',
+          cellTemplate: this.titleTpl,
+          flexGrow: 2
+        },
+        {
+          field: 'category',
+          headerName: 'Category',
+          cellTemplate: this.categoryTpl,
+          width: 140
+        },
+        {
+          field: 'createdAt',
+          headerName: 'Created',
+          cellTemplate: this.createdTpl,
+          width: 150
+        },
+        {
+          field: 'actions',
+          headerName: 'Actions',
+          cellTemplate: this.actionsTpl,
+          width: 90
+        }
+      ];
+    });
   }
 
   // =========================================================
@@ -465,22 +426,22 @@ export class BlogManager
   // DELETE
   // =========================================================
 
-  deleteBlog(id: string): void {
+  async deleteBlog(id: string): Promise<void> {
+    const confirmed = await this.modalService.confirm({
+      title: 'Delete Blog Article',
+      message: 'Are you sure you want to delete this blog article? This action cannot be undone.',
+      confirmLabel: 'Delete',
+      confirmVariant: 'danger',
+      icon: 'bi bi-trash3',
+      iconVariant: 'danger'
+    });
 
-    if (
-      confirm(
-        'Are you sure you want to delete this blog?'
-      )
-    ) {
-
+    if (confirmed) {
       this.blogService
         .deleteBlog(id)
         .subscribe({
-
           next: (res) => {
-
             if (res.success) {
-
               const updated =
                 this.rawBlogs$.value.filter(
                   (blog: any) =>
@@ -490,17 +451,12 @@ export class BlogManager
               this.rawBlogs$.next(
                 updated
               );
+              this.toastService.show('Blog deleted successfully', 'success');
             }
           },
-
           error: (err) => {
-
-            console.error(
-              'Error deleting blog',
-              err
-            );
+            this.toastService.show('Failed to delete blog article', 'error');
           }
-
         });
     }
   }
