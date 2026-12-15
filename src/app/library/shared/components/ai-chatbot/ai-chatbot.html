@@ -1,0 +1,186 @@
+<div class="chatbot-widget" [class.is-open]="isOpen">
+  @if (isOpen) {
+    <section
+      class="chatbot-panel"
+      [class.is-expanded]="isExpanded"
+      role="dialog"
+      aria-label="TalentHub AI Assistant"
+    >
+      <!-- Header -->
+      <header class="chatbot-header">
+        <div class="header-glow" aria-hidden="true"></div>
+
+        <div class="header-brand">
+          <div class="assistant-avatar">
+            <img src="/chatbot%20logo.png" alt="TalentHub AI" class="assistant-logo-img" />
+            <span class="status-dot" aria-hidden="true"></span>
+          </div>
+          <div class="assistant-meta">
+            <div class="assistant-title-row">
+              <h2 class="assistant-name">TalentHub AI</h2>
+              <span class="ai-pill">Assistant</span>
+            </div>
+            <p class="assistant-subtitle">Online · Always ready to help</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            class="header-icon-btn"
+            (click)="resetChat()"
+            title="New conversation"
+            aria-label="Start new conversation"
+          >
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+
+          <button
+            type="button"
+            class="header-icon-btn expand-btn"
+            (click)="toggleExpand()"
+            [title]="isExpanded ? 'Compact view' : 'Expand view'"
+            [attr.aria-label]="isExpanded ? 'Compact view' : 'Expand view'"
+          >
+            <i [class]="isExpanded ? 'bi bi-arrows-angle-contract' : 'bi bi-arrows-angle-expand'"></i>
+          </button>
+
+          <button
+            type="button"
+            class="header-icon-btn"
+            (click)="closeChat()"
+            title="Close chat"
+            aria-label="Close chat"
+          >
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Messages Body -->
+      <div class="chatbot-messages" #messagesContainer>
+        <div class="date-divider">
+          <span>Today</span>
+        </div>
+
+        @for (msg of messages; track msg.id) {
+          <div
+            class="message-row"
+            [class.user-row]="msg.sender === 'user'"
+            [class.assistant-row]="msg.sender === 'assistant'"
+          >
+            @if (msg.sender === 'assistant') {
+              <div class="msg-avatar" aria-hidden="true">
+                <img src="/chatbot%20logo.png" alt="" class="msg-logo-img" />
+              </div>
+            }
+
+            <div class="message-content">
+              <div class="message-bubble">
+                {{ msg.text }}
+              </div>
+              <div class="message-meta">
+                <span>{{ msg.timestamp }}</span>
+                @if (msg.sender === 'user') {
+                  <i class="bi bi-check-all read-icon" aria-hidden="true"></i>
+                }
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- Quick Prompts on Fresh Conversation -->
+        @if (messages.length === 1 && !isTyping) {
+          <div class="quick-prompts-section">
+            <span class="quick-prompts-label">Suggested questions</span>
+            <div class="quick-prompts-grid">
+              @for (item of quickPrompts; track item.label) {
+                <button
+                  type="button"
+                  class="quick-prompt-chip"
+                  (click)="selectQuickPrompt(item.prompt)"
+                >
+                  <i class="bi" [ngClass]="item.icon"></i>
+                  <span>{{ item.label }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Typing Indicator -->
+        @if (isTyping) {
+          <div class="message-row assistant-row">
+            <div class="msg-avatar" aria-hidden="true">
+              <img src="/chatbot%20logo.png" alt="" class="msg-logo-img" />
+            </div>
+            <div class="message-content">
+              <div class="message-bubble typing-bubble" aria-label="TalentHub AI is typing">
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Input Composer -->
+      <footer class="chatbot-footer">
+        <div class="composer-box">
+          <textarea
+            #chatInput
+            class="composer-input"
+            rows="1"
+            [(ngModel)]="userInput"
+            (input)="autoResizeTextarea()"
+            (keydown)="onInputKeydown($event)"
+            placeholder="Ask TalentHub AI anything..."
+            aria-label="Type your message"
+          ></textarea>
+
+          <button
+            type="button"
+            class="send-btn"
+            (click)="sendMessage()"
+            [disabled]="!userInput.trim() || isTyping"
+            aria-label="Send message"
+          >
+            <i class="bi bi-send-fill"></i>
+          </button>
+        </div>
+
+        <div class="footer-caption">
+          <i class="bi bi-stars"></i>
+          <span>Powered by TalentHub AI</span>
+        </div>
+      </footer>
+    </section>
+  }
+
+  <!-- Floating Launcher Button -->
+  <div class="launcher-wrapper">
+    @if (!isOpen) {
+      <span class="launcher-tooltip" aria-hidden="true">Ask TalentHub AI</span>
+    }
+
+    <button
+      type="button"
+      class="chatbot-fab"
+      [class.is-open]="isOpen"
+      (click)="toggleChat()"
+      [attr.aria-expanded]="isOpen"
+      [attr.aria-label]="isOpen ? 'Close TalentHub AI Assistant' : 'Open TalentHub AI Assistant'"
+    >
+      @if (!isOpen) {
+        <span class="fab-pulse" aria-hidden="true"></span>
+        <img src="/chatbot%20logo.png" alt="TalentHub AI" class="fab-logo-img" />
+      } @else {
+        <i class="bi bi-x-lg fab-icon"></i>
+      }
+      @if (!isOpen && hasUnread) {
+        <span class="fab-unread-dot" aria-hidden="true"></span>
+      }
+    </button>
+  </div>
+</div>

@@ -7,11 +7,12 @@ import { ToastConfig } from './core/models/ui.model';
 import { Toast } from './library/ui/components/toast/toast';
 import { Modal } from './library/ui/components/modal/modal';
 import { ModalService, ActiveModal } from './core/services/ui/modal.service';
+import { AiChatbot } from './library/shared/components/ai-chatbot/ai-chatbot';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, CommonModule, Toast, Modal],
+  imports: [RouterOutlet, CommonModule, Toast, Modal, AiChatbot],
   templateUrl: './app.component.html',
   styleUrl: './app.component.css'
 })
