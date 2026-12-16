@@ -1,0 +1,255 @@
+<div class="dashboard-container position-relative p-3 p-md-4">
+  <!-- Decorative Background -->
+  <div class="position-absolute top-0 start-0 w-100 h-100 overflow-hidden" style="pointer-events: none; z-index: 0;">
+    <div class="bg-shape top-left"></div>
+    <div class="bg-shape bottom-right"></div>
+    <div class="bg-shape right-shape"></div>
+  </div>
+
+  <div class="position-relative z-1 mx-auto w-100" style="max-width: 1360px;">
+    <!-- Page Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+      <div class="d-flex align-items-start gap-3">
+        <div class="doc-header-icon flex-shrink-0">
+          <i class="bi bi-file-earmark-richtext"></i>
+        </div>
+        <div>
+          <h1 class="fw-bold fs-4 mb-1 text-dark">Upload FAQ Documents for Chatbot</h1>
+          <p class="text-muted small mb-0">
+            Upload and maintain role-specific FAQ knowledge documents indexed by the TalentHub AI Chatbot (RAG).
+          </p>
+        </div>
+      </div>
+
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <app-button variant="outline-ai" size="sm" label="Refresh" [disabled]="isLoading" (clicked)="loadDocuments()">
+          <i class="bi bi-arrow-clockwise"></i>
+        </app-button>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Layout -->
+    <div class="row g-4 align-items-start">
+
+      <!-- Left Column (col-5): Upload / Update FAQ Document Card -->
+      <div class="col-12 col-lg-5">
+        <div class="glass-card rounded-4 p-3 p-sm-4 bg-white border">
+          <div class="d-flex align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
+            <div>
+              <h2 class="fs-6 fw-bold text-dark mb-0">
+                {{ existingDocForSelectedRole ? 'Update FAQ Document' : 'Upload New FAQ Document' }}
+              </h2>
+              <span class="text-muted" style="font-size: 0.76rem;">
+                Stored in Admin Documents &amp; linked to Chatbot RAG
+              </span>
+            </div>
+            <app-badge [label]="existingDocForSelectedRole ? 'Update Mode' : 'New Upload'"
+              [variant]="existingDocForSelectedRole ? 'warning' : 'primary'" appearance="subtle" [rounded]="true">
+            </app-badge>
+          </div>
+
+          <!-- Target Role Selector (Public / Client / Freelancer) -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold text-dark small mb-2">Target FAQ Role *</label>
+            <div class="d-flex flex-column gap-2">
+              @for (opt of roleOptions; track opt.value) {
+              <button type="button" class="role-option-btn text-start p-2 px-3 rounded-3 d-flex align-items-center gap-3"
+                [class.active]="selectedRole === opt.value" (click)="selectedRole = opt.value">
+                <div class="role-opt-icon flex-shrink-0">
+                  <i class="bi" [ngClass]="opt.icon"></i>
+                </div>
+                <div class="min-w-0 flex-grow-1">
+                  <div class="d-flex align-items-center justify-content-between gap-2">
+                    <span class="fw-bold text-dark" style="font-size: 0.84rem;">{{ opt.label }}</span>
+                    @if (hasDocumentForRole(opt.value)) {
+                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25"
+                      style="font-size: 0.66rem;">
+                      <i class="bi bi-check-circle-fill me-1"></i>Uploaded
+                    </span>
+                    } @else {
+                    <span class="badge bg-light text-muted border" style="font-size: 0.66rem;">Pending</span>
+                    }
+                  </div>
+                  <span class="text-muted d-block text-truncate" style="font-size: 0.72rem;">{{ opt.description }}</span>
+                </div>
+              </button>
+              }
+            </div>
+          </div>
+
+          <!-- Reusable File Upload Component -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold text-dark small mb-2">FAQ Knowledge File *</label>
+            <div class="doc-upload-wrapper">
+              <app-file-upload
+                mode="file"
+                [title]="existingDocForSelectedRole ? 'Select a new file to replace current FAQ' : 'Drop or select your FAQ document'"
+                browseText="click to browse files"
+                acceptedFormats="PDF, DOC, DOCX, TXT, MD"
+                maxSize="10MB"
+                (fileSelected)="onFileSelected($event)">
+              </app-file-upload>
+            </div>
+
+            @if (selectedFile) {
+            <div class="selected-file-chip mt-2 p-2 px-3 rounded-3 d-flex align-items-center justify-content-between gap-2">
+              <div class="d-flex align-items-center gap-2 min-w-0">
+                <i class="bi fs-5 flex-shrink-0" [ngClass]="getFileIcon(selectedFile.name)"></i>
+                <div class="min-w-0">
+                  <span class="d-block fw-semibold text-dark text-truncate" style="font-size: 0.8rem;">{{ selectedFile.name }}</span>
+                  <span class="text-muted" style="font-size: 0.7rem;">{{ formatFileSize(selectedFile.size) }} · Ready for {{ selectedRole | titlecase }} FAQ</span>
+                </div>
+              </div>
+              <button type="button" class="btn btn-sm btn-link text-danger p-1" (click)="clearSelectedFile()" title="Remove selected file">
+                <i class="bi bi-x-lg"></i>
+              </button>
+            </div>
+            }
+          </div>
+
+          @if (existingDocForSelectedRole) {
+          <div class="replace-notice p-2 px-3 rounded-3 mb-3 d-flex align-items-start gap-2" style="font-size: 0.74rem;">
+            <i class="bi bi-info-circle-fill text-warning mt-1 flex-shrink-0"></i>
+            <span class="text-secondary">
+              Uploading a new file for <strong>{{ selectedRole | titlecase }}</strong> will replace
+              <strong class="text-dark">{{ existingDocForSelectedRole.title }}</strong> in storage and update the RAG URL automatically.
+            </span>
+          </div>
+          }
+
+          <!-- Upload Action Button -->
+          <app-button
+            variant="ai"
+            size="md"
+            [block]="true"
+            [loading]="isUploading"
+            [disabled]="!selectedFile || isUploading"
+            [label]="isUploading ? 'Uploading FAQ Document...' : (existingDocForSelectedRole ? 'Update ' + (selectedRole | titlecase) + ' FAQ Document' : 'Upload ' + (selectedRole | titlecase) + ' FAQ Document')"
+            (clicked)="uploadDocument()">
+            @if (!isUploading) {
+            <i class="bi bi-cloud-arrow-up-fill"></i>
+            }
+          </app-button>
+        </div>
+      </div>
+
+      <!-- Right Column (col-7): Uploaded FAQ Documents List & RAG Endpoint -->
+      <div class="col-12 col-lg-7">
+        <div class="glass-card rounded-4 p-3 p-sm-4 bg-white border mb-4">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
+            <div>
+              <h2 class="fs-6 fw-bold text-dark mb-0">Active Chatbot FAQ Documents</h2>
+              <span class="text-muted" style="font-size: 0.76rem;">
+                Role-scoped FAQ documents indexed by the TalentHub AI chatbot
+              </span>
+            </div>
+            <span class="badge bg-light text-dark border rounded-pill px-3 py-2 fw-semibold" style="font-size: 0.74rem;">
+              {{ documents.length }} / 3 Roles Configured
+            </span>
+          </div>
+
+          <!-- Role Coverage Pills -->
+          <div class="row g-2 mb-3">
+            @for (opt of roleOptions; track opt.value) {
+            <div class="col-4">
+              <div class="coverage-tile p-2 rounded-3 text-center"
+                [class.is-ready]="hasDocumentForRole(opt.value)">
+                <i class="bi d-block mb-1" [ngClass]="hasDocumentForRole(opt.value) ? 'bi-check-circle-fill text-success' : 'bi-clock text-muted'"></i>
+                <span class="d-block fw-bold text-dark" style="font-size: 0.76rem;">{{ opt.label }}</span>
+                <span class="text-muted" style="font-size: 0.67rem;">{{ hasDocumentForRole(opt.value) ? 'Active' : 'Missing' }}</span>
+              </div>
+            </div>
+            }
+          </div>
+
+          <!-- Documents List -->
+          @if (isLoading) {
+          <div class="text-center py-5 text-muted small">
+            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+            Fetching uploaded FAQ documents...
+          </div>
+          } @else if (documents.length === 0) {
+          <div class="text-center py-5 px-3 border rounded-4 bg-light bg-opacity-50">
+            <i class="bi bi-folder2-open fs-2 text-muted opacity-50 d-block mb-2"></i>
+            <h3 class="fs-6 fw-bold text-dark mb-1">No FAQ Documents Uploaded Yet</h3>
+            <p class="text-muted small mb-0">
+              Select a role (Public, Client, or Freelancer) on the left and upload a PDF, DOCX, TXT, or Markdown FAQ guide to feed the AI chatbot.
+            </p>
+          </div>
+          } @else {
+          <div class="d-flex flex-column gap-3">
+            @for (doc of documents; track doc.document_id) {
+            <div class="doc-item-card border rounded-4 p-3 bg-white">
+              <div class="d-flex flex-column flex-sm-row align-items-start justify-content-between gap-2 mb-2">
+                <div class="d-flex align-items-start gap-2 min-w-0">
+                  <div class="doc-file-icon-box flex-shrink-0">
+                    <i class="bi fs-5" [ngClass]="getFileIcon(doc.title)"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="fs-6 fw-bold text-dark mb-1 text-truncate" [title]="doc.title">
+                      {{ doc.title || (doc.role | titlecase) + ' FAQ Document' }}
+                    </h3>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                      <app-badge [label]="(doc.role | titlecase) + ' FAQ'" [variant]="getRoleBadgeVariant(doc.role)"
+                        appearance="subtle" size="small" [rounded]="true">
+                      </app-badge>
+                      <span class="badge bg-light text-secondary border text-uppercase" style="font-size: 0.66rem;">
+                        {{ doc.source_type }}
+                      </span>
+                      <span class="text-muted" style="font-size: 0.72rem;">
+                        {{ formatFileSize(doc.file_size) }}
+                      </span>
+                      @if (doc.updated_at) {
+                      <span class="text-muted" style="font-size: 0.72rem;">
+                        · Updated {{ doc.updated_at | date:'mediumDate' }}
+                      </span>
+                      }
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Document URL Strip -->
+              <div class="doc-url-strip p-2 px-3 rounded-3 mt-2 mb-3 d-flex align-items-center justify-content-between gap-2">
+                <span class="text-muted text-truncate font-monospace" style="font-size: 0.72rem;" [title]="doc.document_url">
+                  {{ doc.document_url }}
+                </span>
+                <button type="button" class="btn btn-sm btn-link text-primary p-0 text-decoration-none flex-shrink-0 fw-semibold"
+                  style="font-size: 0.72rem;" (click)="copyUrl(doc.document_url, 'Document URL')">
+                  <i class="bi bi-clipboard me-1"></i>Copy
+                </button>
+              </div>
+
+              <!-- Card Actions -->
+              <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+                <a [href]="doc.document_url" target="_blank" rel="noopener noreferrer"
+                  class="btn btn-sm btn-light border rounded-3 px-3 fw-semibold text-dark d-inline-flex align-items-center gap-1"
+                  style="font-size: 0.76rem;">
+                  <i class="bi bi-box-arrow-up-right"></i> Open
+                </a>
+                <button type="button"
+                  class="btn btn-sm btn-outline-primary rounded-3 px-3 fw-semibold d-inline-flex align-items-center gap-1"
+                  style="font-size: 0.76rem;" (click)="selectRoleForReplace(doc.role)">
+                  <i class="bi bi-arrow-repeat"></i> Replace
+                </button>
+                <button type="button"
+                  class="btn btn-sm btn-outline-danger rounded-3 px-3 fw-semibold d-inline-flex align-items-center gap-1"
+                  style="font-size: 0.76rem;" [disabled]="deletingId === doc.document_id" (click)="deleteDocument(doc)">
+                  @if (deletingId === doc.document_id) {
+                  <span class="spinner-border spinner-border-sm" role="status"></span>
+                  } @else {
+                  <i class="bi bi-trash3"></i>
+                  }
+                  Delete
+                </button>
+              </div>
+            </div>
+            }
+          </div>
+          }
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>

@@ -9,6 +9,7 @@ import { SupportRequest } from './support-request/support-request';
 import { BlogManager } from './blog-manager/blog-manager';
 import { CreateBlog } from './create-blog/create-blog';
 import { ViewReport } from './view-report/view-report';
+import { DocumentsPage } from './documents-page/documents-page';
 
 import { MeetPage } from '../shared/meet-page/meet-page';
 import { ChatPage } from '../shared/chat-page/chat-page';
@@ -23,6 +24,7 @@ export const ADMIN_ROUTES: Routes = [
   { path: 'reports', component: Reports },
   { path: 'support-request', component: SupportRequest },
   { path: 'blog-manager', component: BlogManager },
+  { path: 'documents', component: DocumentsPage },
   { path: 'create-blog', component: CreateBlog },
   { path: 'edit-blog/:id', component: CreateBlog },
   { path: 'view-report/:id', component: ViewReport },

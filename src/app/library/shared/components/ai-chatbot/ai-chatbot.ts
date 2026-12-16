@@ -13,6 +13,8 @@ import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { UserRole } from '../../../../core/enums/role.enum';
 import { TokenService } from '../../../../core/services/token.service';
+import { AiIntelligenceService } from '../../../../core/services/ai-intelligence.service';
+import { ChatCitation, THRole } from '../../../../core/models/ai-intelligence.model';
 
 export type ChatbotMode = 'public' | 'auth' | 'freelancer' | 'client' | 'admin';
 
@@ -21,6 +23,9 @@ export interface ChatbotMessage {
   sender: 'assistant' | 'user';
   text: string;
   timestamp: string;
+  citations?: ChatCitation[];
+  isStreaming?: boolean;
+  isError?: boolean;
 }
 
 export interface QuickPrompt {
@@ -91,6 +96,7 @@ const PAGE_LABELS: Record<string, string> = {
   'blog-manager': 'Blog Manager',
   'create-blog': 'Create Blog',
   'edit-blog': 'Edit Blog',
+  documents: 'Documents',
   profile: 'Profile',
   'account-settings': 'Account Settings',
   'contact-support': 'Support',
@@ -185,6 +191,7 @@ export class AiChatbot implements OnInit, OnDestroy {
   isOpen = false;
   isExpanded = false;
   isTyping = false;
+  isLoadingHistory = false;
   hasUnread = true;
   showSuggestions = true;
   userInput = '';
@@ -193,19 +200,28 @@ export class AiChatbot implements OnInit, OnDestroy {
   messages: ChatbotMessage[] = [];
 
   private messageIdCounter = 1;
-  private replyTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private sessionId: string | null = null;
+  private loadedHistorySessionId: string | null = null;
+  private activeStreamSub?: Subscription;
+  private historySub?: Subscription;
   private routerSub?: Subscription;
 
   constructor(
     private router: Router,
-    private tokenService: TokenService
+    private tokenService: TokenService,
+    private aiService: AiIntelligenceService
   ) {
     this.currentContext = this.buildContext(this.router.url);
+    this.sessionId = this.getStoredSessionId(this.getApiRole(this.currentContext));
     this.messages = [this.createWelcomeMessage()];
   }
 
   get quickPrompts(): QuickPrompt[] {
     return this.currentContext.quickPrompts;
+  }
+
+  get isBusy(): boolean {
+    return this.isTyping || this.messages.some(m => m.isStreaming);
   }
 
   ngOnInit(): void {
@@ -219,7 +235,7 @@ export class AiChatbot implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.clearPendingReply();
+    this.cancelActiveRequests();
     this.routerSub?.unsubscribe();
   }
 
@@ -235,6 +251,7 @@ export class AiChatbot implements OnInit, OnDestroy {
     this.isOpen = !this.isOpen;
     if (this.isOpen) {
       this.hasUnread = false;
+      this.restoreSessionHistoryIfNeeded();
       this.scrollToBottom();
       this.focusInput();
     }
@@ -250,8 +267,24 @@ export class AiChatbot implements OnInit, OnDestroy {
   }
 
   resetChat(): void {
-    this.clearPendingReply();
+    this.cancelActiveRequests();
+    const apiRole = this.getApiRole(this.currentContext);
+    const oldSessionId = this.sessionId;
+
+    this.clearStoredSessionId(apiRole);
+    this.sessionId = null;
+    this.loadedHistorySessionId = null;
+
+    if (oldSessionId) {
+      this.aiService.deleteSession(oldSessionId).subscribe({
+        error: () => {
+          // Non-fatal if session already expired or server unreachable
+        }
+      });
+    }
+
     this.isTyping = false;
+    this.isLoadingHistory = false;
     this.userInput = '';
     this.currentContext = this.buildContext(this.router.url);
     this.messages = [this.createWelcomeMessage()];
@@ -262,7 +295,7 @@ export class AiChatbot implements OnInit, OnDestroy {
   }
 
   selectQuickPrompt(prompt: string): void {
-    if (this.isTyping) {
+    if (this.isBusy) {
       return;
     }
     this.userInput = prompt;
@@ -287,7 +320,7 @@ export class AiChatbot implements OnInit, OnDestroy {
 
   sendMessage(): void {
     const trimmed = this.userInput.trim();
-    if (!trimmed || this.isTyping) {
+    if (!trimmed || this.isBusy) {
       return;
     }
 
@@ -306,28 +339,180 @@ export class AiChatbot implements OnInit, OnDestroy {
     this.isTyping = true;
     this.scrollToBottom();
 
-    const snapshot = this.currentContext;
-    this.clearPendingReply();
-    this.replyTimeoutId = setTimeout(() => {
-      this.messages.push({
-        id: this.messageIdCounter++,
-        sender: 'assistant',
-        text: this.buildPreviewReply(trimmed, snapshot),
-        timestamp: this.getCurrentTime()
+    this.executeStreamingTurn(trimmed, this.currentContext, false);
+  }
+
+  private executeStreamingTurn(messageText: string, snapshot: ChatbotContext, isRetry: boolean): void {
+    const apiRole = this.getApiRole(snapshot);
+    const usedSessionId = this.sessionId;
+
+    let assistantMsg: ChatbotMessage | null = null;
+    let pendingCitations: ChatCitation[] = [];
+
+    this.cancelActiveStream();
+    this.activeStreamSub = this.aiService
+      .streamMessage({
+        role: apiRole,
+        message: messageText,
+        session_id: usedSessionId,
+        metadata: {
+          route: snapshot.route,
+          pageLabel: snapshot.pageLabel
+        }
+      })
+      .subscribe({
+        next: (event) => {
+          if (event.type === 'metadata') {
+            if (event.data.session_id) {
+              this.sessionId = event.data.session_id;
+              this.loadedHistorySessionId = event.data.session_id;
+              this.setStoredSessionId(apiRole, event.data.session_id);
+            }
+            pendingCitations = Array.isArray(event.data.citations) ? event.data.citations : [];
+            if (assistantMsg) {
+              assistantMsg.citations = pendingCitations;
+            }
+          } else if (event.type === 'token') {
+            if (!assistantMsg) {
+              this.isTyping = false;
+              assistantMsg = {
+                id: this.messageIdCounter++,
+                sender: 'assistant',
+                text: '',
+                timestamp: this.getCurrentTime(),
+                citations: pendingCitations,
+                isStreaming: true
+              };
+              this.messages.push(assistantMsg);
+            }
+            assistantMsg.text += event.data.delta || '';
+            this.scrollToBottom();
+          } else if (event.type === 'done') {
+            if (event.data?.session_id) {
+              this.sessionId = event.data.session_id;
+              this.loadedHistorySessionId = event.data.session_id;
+              this.setStoredSessionId(apiRole, event.data.session_id);
+            }
+            if (assistantMsg) {
+              assistantMsg.isStreaming = false;
+              assistantMsg.citations = pendingCitations;
+            }
+            this.isTyping = false;
+            this.scrollToBottom();
+          }
+        },
+        error: (rawErr) => {
+          const err = this.aiService.extractError(rawErr);
+
+          // 403 scope mismatch or 404 missing session -> clear stale session and retry once cleanly
+          const isStaleSession =
+            err.status === 403 ||
+            err.code === 'CHAT_SESSION_SCOPE_MISMATCH' ||
+            err.status === 404 ||
+            err.code === 'CHAT_SESSION_NOT_FOUND';
+
+          if (isStaleSession && usedSessionId && !isRetry) {
+            this.clearStoredSessionId(apiRole);
+            this.sessionId = null;
+            this.loadedHistorySessionId = null;
+            this.executeStreamingTurn(messageText, snapshot, true);
+            return;
+          }
+
+          this.isTyping = false;
+          if (assistantMsg) {
+            assistantMsg.isStreaming = false;
+            if (!assistantMsg.text.trim()) {
+              assistantMsg.text = this.formatFriendlyError(err.status, err.code, err.message);
+              assistantMsg.isError = true;
+            }
+          } else {
+            this.messages.push({
+              id: this.messageIdCounter++,
+              sender: 'assistant',
+              text: this.formatFriendlyError(err.status, err.code, err.message),
+              timestamp: this.getCurrentTime(),
+              isError: true
+            });
+          }
+          this.scrollToBottom();
+        },
+        complete: () => {
+          this.isTyping = false;
+          if (assistantMsg) {
+            assistantMsg.isStreaming = false;
+          }
+          this.scrollToBottom();
+        }
       });
-      this.isTyping = false;
-      this.replyTimeoutId = null;
-      this.scrollToBottom();
-    }, 750);
+  }
+
+  private restoreSessionHistoryIfNeeded(): void {
+    const apiRole = this.getApiRole(this.currentContext);
+    const storedId = this.getStoredSessionId(apiRole);
+
+    if (!storedId || storedId === this.loadedHistorySessionId) {
+      return;
+    }
+
+    this.sessionId = storedId;
+    this.isLoadingHistory = true;
+    this.historySub?.unsubscribe();
+
+    this.historySub = this.aiService.getSessionHistory(storedId).subscribe({
+      next: (res) => {
+        this.isLoadingHistory = false;
+        const history = res?.data;
+        if (!res?.success || !history || history.role !== apiRole) {
+          this.clearStoredSessionId(apiRole);
+          this.sessionId = null;
+          this.loadedHistorySessionId = null;
+          return;
+        }
+
+        this.loadedHistorySessionId = history.session_id;
+        const turns = (history.messages || []).filter(t => t.role === 'user' || t.role === 'assistant');
+
+        if (turns.length > 0) {
+          this.messages = [
+            this.createWelcomeMessage(),
+            ...turns.map((turn) => ({
+              id: this.messageIdCounter++,
+              sender: (turn.role === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
+              text: turn.content,
+              timestamp: this.formatIsoTime(turn.created_at),
+              citations: turn.citations || []
+            }))
+          ];
+          this.showSuggestions = false;
+          this.scrollToBottom();
+        }
+      },
+      error: (rawErr) => {
+        this.isLoadingHistory = false;
+        const err = this.aiService.extractError(rawErr);
+        if (
+          err.status === 403 ||
+          err.status === 404 ||
+          err.code === 'CHAT_SESSION_SCOPE_MISMATCH' ||
+          err.code === 'CHAT_SESSION_NOT_FOUND'
+        ) {
+          this.clearStoredSessionId(apiRole);
+          this.sessionId = null;
+          this.loadedHistorySessionId = null;
+        }
+      }
+    });
   }
 
   /** Context payload ready to pass to the Gen AI backend API */
-  getRequestContext(): { mode: ChatbotMode; role: string | null; route: string; pageLabel: string } {
+  getRequestContext(): { mode: ChatbotMode; role: THRole; route: string; pageLabel: string; sessionId: string | null } {
     return {
       mode: this.currentContext.mode,
-      role: this.currentContext.role,
+      role: this.getApiRole(this.currentContext),
       route: this.currentContext.route,
-      pageLabel: this.currentContext.pageLabel
+      pageLabel: this.currentContext.pageLabel,
+      sessionId: this.sessionId
     };
   }
 
@@ -389,22 +574,67 @@ export class AiChatbot implements OnInit, OnDestroy {
       return;
     }
 
-    this.currentContext = next;
-
     if (modeChanged) {
-      this.clearPendingReply();
+      const prevApiRole = this.getApiRole(this.currentContext);
+      const nextApiRole = this.getApiRole(next);
+
+      this.cancelActiveRequests();
       this.isTyping = false;
+      this.isLoadingHistory = false;
+      this.loadedHistorySessionId = null;
+
+      // Reset session_id in localStorage & state whenever the API role scope changes (e.g., public -> client/freelancer)
+      if (prevApiRole !== nextApiRole) {
+        this.clearStoredSessionId(prevApiRole);
+        this.clearStoredSessionId(nextApiRole);
+        this.sessionId = null;
+      } else {
+        this.sessionId = this.getStoredSessionId(nextApiRole);
+      }
+
+      this.currentContext = next;
       this.messages = [this.createWelcomeMessage()];
       this.showSuggestions = true;
+      if (this.isOpen && this.sessionId) {
+        this.restoreSessionHistoryIfNeeded();
+      }
       this.scrollToBottom();
       return;
     }
 
-    if (this.messages.length <= 1 && !this.isTyping) {
+    this.currentContext = next;
+
+    if (this.messages.length <= 1 && !this.isBusy) {
       this.messages = [this.createWelcomeMessage()];
+      this.showSuggestions = true;
     }
-    this.showSuggestions = true;
     this.scrollToBottom();
+  }
+
+  private getApiRole(context: ChatbotContext): THRole {
+    if (context.mode === 'client' || context.mode === 'freelancer' || context.mode === 'admin') {
+      return context.mode;
+    }
+    return 'public';
+  }
+
+  private getSessionStorageKey(role: THRole): string {
+    return `th_ai_chat_session_${role}`;
+  }
+
+  private getStoredSessionId(role: THRole): string | null {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    return localStorage.getItem(this.getSessionStorageKey(role));
+  }
+
+  private setStoredSessionId(role: THRole, sessionId: string): void {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    localStorage.setItem(this.getSessionStorageKey(role), sessionId);
+  }
+
+  private clearStoredSessionId(role: THRole): void {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    localStorage.removeItem(this.getSessionStorageKey(role));
   }
 
   private createWelcomeMessage(): ChatbotMessage {
@@ -416,14 +646,24 @@ export class AiChatbot implements OnInit, OnDestroy {
     };
   }
 
-  private buildPreviewReply(query: string, context: ChatbotContext): string {
-    const lower = query.toLowerCase();
-
-    if (context.mode === 'public' && (lower.includes('admin') || lower.includes('my contract') || lower.includes('my payout') || lower.includes('dashboard'))) {
-      return 'In Guest mode, I can only help with public TalentHub questions. Please sign in to access role-specific assistance for your workspace.';
+  private formatFriendlyError(status: number, code: string, fallback: string): string {
+    if (status === 503 || code === 'RAG_PROVIDER_NOT_CONFIGURED') {
+      return 'TalentHub AI is temporarily unavailable because the AI provider key is not configured yet.';
     }
+    if (status === 400 || code === 'RAG_INVALID_ROLE') {
+      return 'Unable to process this request for your current role. Please refresh and try again.';
+    }
+    if (status === 0 || code === 'NETWORK_ERROR') {
+      return 'Unable to connect to the TalentHub AI server right now. Please make sure the AI service is running and try again.';
+    }
+    return fallback || 'Sorry, I could not generate a response right now. Please try again.';
+  }
 
-    return `Got your question in ${context.badgeLabel} mode (${context.pageLabel}). Ready to connect to the Gen AI backend so I can give live, context-aware answers!`;
+  private formatIsoTime(iso?: string): string {
+    if (!iso) return this.getCurrentTime();
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return this.getCurrentTime();
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
   private getCurrentTime(): string {
@@ -455,10 +695,14 @@ export class AiChatbot implements OnInit, OnDestroy {
     }
   }
 
-  private clearPendingReply(): void {
-    if (this.replyTimeoutId !== null) {
-      clearTimeout(this.replyTimeoutId);
-      this.replyTimeoutId = null;
-    }
+  private cancelActiveStream(): void {
+    this.activeStreamSub?.unsubscribe();
+    this.activeStreamSub = undefined;
+  }
+
+  private cancelActiveRequests(): void {
+    this.cancelActiveStream();
+    this.historySub?.unsubscribe();
+    this.historySub = undefined;
   }
 }
