@@ -90,3 +90,59 @@ export type ChatStreamEvent =
   | { type: 'metadata'; data: ChatStreamMetadata }
   | { type: 'token'; data: { delta: string } }
   | { type: 'done'; data: { session_id: string } };
+
+// =========================================================
+// CONTRACT GENERATOR AGENT
+// =========================================================
+
+export type ContractGeneratorMode = 'guided' | 'auto';
+
+export type ContractQuestionInputType = 'single_select' | 'multi_select' | 'text';
+
+export interface ContractQuestionsRequest {
+  contract_title: string;
+  contract_type: string;
+  contract_category: string;
+  contract_subject: string;
+}
+
+export interface ContractFollowUpQuestion {
+  id: string;
+  question: string;
+  input_type: ContractQuestionInputType;
+  options: string[];
+  allow_custom: boolean;
+  required: boolean;
+  placeholder: string | null;
+}
+
+export interface ContractQuestionsResponseData {
+  app_code: string;
+  agent: string;
+  questions: ContractFollowUpQuestion[];
+  model: string;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+}
+
+export interface ContractQuestionAnswer {
+  question_id: string;
+  question: string;
+  answer: string | string[];
+}
+
+export interface ContractGenerateRequest extends ContractQuestionsRequest {
+  mode: ContractGeneratorMode;
+  answers?: ContractQuestionAnswer[];
+}
+
+export interface ContractGenerateResponseData {
+  app_code: string;
+  agent: string;
+  mode: ContractGeneratorMode;
+  description: string;
+  plain_text: string;
+  model: string;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+}

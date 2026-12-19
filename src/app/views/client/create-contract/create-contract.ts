@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import {
@@ -7,6 +7,7 @@ import {
   FormGroup,
   Validators
 } from '@angular/forms';
+import { Subscription } from 'rxjs';
 
 import { ContractService } from '../../../core/services/contract.service';
 import { CreateContractDto } from '../../../core/dtos/contract.dto';
@@ -22,6 +23,14 @@ import { RichTextEditor } from '../../../library/shared/components/rich-text-edi
 import { ToastService } from '../../../core/services/ui/toast.service';
 import { ValidationPatterns } from '../../../core/helpers/validation-pattern';
 import { MasterDataService } from '../../../core/services/master-data.service';
+import { AiIntelligenceService } from '../../../core/services/ai-intelligence.service';
+import {
+  ContractFollowUpQuestion,
+  ContractGeneratorMode,
+  ContractQuestionAnswer,
+  ContractQuestionInputType,
+  ContractQuestionsRequest
+} from '../../../core/models/ai-intelligence.model';
 
 @Component({
   selector: 'app-create-contract',
@@ -37,13 +46,31 @@ import { MasterDataService } from '../../../core/services/master-data.service';
   templateUrl: './create-contract.html',
   styleUrl: './create-contract.css'
 })
-export class CreateContract implements OnInit {
+export class CreateContract implements OnInit, OnDestroy {
 
   contractForm!: FormGroup;
 
   isSubmitting = false;
   isLoading = false;
+
+  // =========================================================
+  // AI CONTRACT GENERATOR STATE (ACTIVATED ONLY ON "USE AI")
+  // =========================================================
+
+  isAiPanelOpen = false;
+  aiMode: ContractGeneratorMode | null = null;
+  isLoadingQuestions = false;
   isGeneratingDescription = false;
+  aiError: string | null = null;
+  aiQuestions: ContractFollowUpQuestion[] = [];
+  aiContextSnapshot: ContractQuestionsRequest | null = null;
+  lastAiGeneratedMode: ContractGeneratorMode | null = null;
+
+  selectedSingleAnswers: Record<string, string> = {};
+  selectedMultiAnswers: Record<string, string[]> = {};
+  customAnswers: Record<string, string> = {};
+
+  private aiRequestSub: Subscription | null = null;
 
   editContractId: string | null = null;
   cachedContractData: any = null;
@@ -63,8 +90,13 @@ export class CreateContract implements OnInit {
     private route: ActivatedRoute,
     private contractService: ContractService,
     private toastService: ToastService,
-    private masterDataService: MasterDataService
+    private masterDataService: MasterDataService,
+    private aiIntelligenceService: AiIntelligenceService
   ) { }
+
+  ngOnDestroy(): void {
+    this.aiRequestSub?.unsubscribe();
+  }
 
   // =========================================================
   // INITIALIZATION
@@ -276,74 +308,327 @@ export class CreateContract implements OnInit {
   }
 
   // =========================================================
-  // AI DESCRIPTION AUTO-GENERATION (STATIC PREVIEW / READY FOR GEN AI API)
+  // AI CONTRACT GENERATOR (GUIDED HITL + 1-CLICK AUTO)
   // =========================================================
 
-  generateDescriptionWithAI(): void {
-    const title = (this.contractForm.get('contractTitle')?.value || '').trim();
-    const typeVal = this.contractForm.get('contractType')?.value || '';
-    const categoryVal = this.contractForm.get('contractCategory')?.value || '';
-    const subjectVal = this.contractForm.get('contractSubject')?.value || '';
+  get isAiBusy(): boolean {
+    return this.isLoadingQuestions || this.isGeneratingDescription;
+  }
 
-    if (!title || !typeVal || !subjectVal) {
-      this.contractForm.get('contractTitle')?.markAsTouched();
-      this.contractForm.get('contractType')?.markAsTouched();
-      this.contractForm.get('contractSubject')?.markAsTouched();
+  get answeredQuestionsCount(): number {
+    return this.aiQuestions.filter(q => this.getQuestionAnswer(q) !== null).length;
+  }
+
+  get isAiContextOutdated(): boolean {
+    if (!this.aiContextSnapshot) return false;
+    const current = this.readCurrentAiContext();
+    return (
+      current.contract_title !== this.aiContextSnapshot.contract_title ||
+      current.contract_type !== this.aiContextSnapshot.contract_type ||
+      current.contract_category !== this.aiContextSnapshot.contract_category ||
+      current.contract_subject !== this.aiContextSnapshot.contract_subject
+    );
+  }
+
+  openAiAssistant(): void {
+    if (this.isAiPanelOpen && !this.isAiBusy) {
+      this.closeAiAssistant();
+      return;
+    }
+
+    const context = this.validateAndBuildAiContext();
+    if (!context) return;
+
+    const contextChanged =
+      !this.aiContextSnapshot ||
+      this.aiContextSnapshot.contract_title !== context.contract_title ||
+      this.aiContextSnapshot.contract_type !== context.contract_type ||
+      this.aiContextSnapshot.contract_category !== context.contract_category ||
+      this.aiContextSnapshot.contract_subject !== context.contract_subject;
+
+    if (contextChanged) {
+      this.resetAiWorkflowState();
+    }
+
+    this.aiContextSnapshot = context;
+    this.aiError = null;
+    this.isAiPanelOpen = true;
+  }
+
+  closeAiAssistant(): void {
+    this.aiRequestSub?.unsubscribe();
+    this.aiRequestSub = null;
+    this.isLoadingQuestions = false;
+    this.isGeneratingDescription = false;
+    this.aiError = null;
+    this.isAiPanelOpen = false;
+  }
+
+  backToAiModeSelector(): void {
+    if (this.isAiBusy) return;
+    this.aiMode = null;
+    this.aiError = null;
+  }
+
+  startGuidedMode(): void {
+    const context = this.validateAndBuildAiContext();
+    if (!context) return;
+
+    this.aiRequestSub?.unsubscribe();
+    this.aiContextSnapshot = context;
+    this.aiMode = 'guided';
+    this.aiError = null;
+    this.aiQuestions = [];
+    this.clearAnswerSelections();
+    this.isLoadingQuestions = true;
+
+    this.aiRequestSub = this.aiIntelligenceService
+      .getContractFollowUpQuestions(context)
+      .subscribe({
+        next: (response) => {
+          this.isLoadingQuestions = false;
+          this.aiQuestions = response?.data?.questions || [];
+
+          if (!this.aiQuestions.length) {
+            this.toastService.show(
+              'No follow-up questions were needed. You can generate the description now.',
+              'info'
+            );
+          }
+        },
+        error: (err) => {
+          this.isLoadingQuestions = false;
+          const serviceErr = this.aiIntelligenceService.extractError(err);
+          this.aiError = serviceErr.message;
+          this.toastService.show(serviceErr.message, 'error');
+        }
+      });
+  }
+
+  generateAutoDescription(): void {
+    const context = this.validateAndBuildAiContext();
+    if (!context) return;
+
+    this.aiRequestSub?.unsubscribe();
+    this.aiContextSnapshot = context;
+    this.aiMode = 'auto';
+    this.aiError = null;
+    this.isGeneratingDescription = true;
+
+    this.aiRequestSub = this.aiIntelligenceService
+      .generateContractDescription({
+        ...context,
+        mode: 'auto'
+      })
+      .subscribe({
+        next: (response) => {
+          this.isGeneratingDescription = false;
+          this.applyGeneratedDescription(response?.data?.description || '', 'auto');
+        },
+        error: (err) => {
+          this.isGeneratingDescription = false;
+          const serviceErr = this.aiIntelligenceService.extractError(err);
+          this.aiError = serviceErr.message;
+          this.toastService.show(serviceErr.message, 'error');
+        }
+      });
+  }
+
+  generateGuidedDescription(): void {
+    const context = this.validateAndBuildAiContext();
+    if (!context) return;
+
+    const missingRequired = this.aiQuestions.filter(
+      q => q.required && this.getQuestionAnswer(q) === null
+    );
+    if (missingRequired.length > 0) {
       this.toastService.show(
-        'Please fill Contract Title, Type, and Subject first to generate a description with AI.',
+        'Please answer all required follow-up questions before generating.',
         'warning'
       );
       return;
     }
 
-    const typeLabel = this.getOptionLabel(this.contractTypeOptions, typeVal);
-    const categoryLabel = categoryVal
-      ? this.getOptionLabel(this.contractCategoryOptions, categoryVal)
-      : '';
-    const subjectLabel = this.getOptionLabel(this.contractSubjectOptions, subjectVal);
+    const answers: ContractQuestionAnswer[] = [];
+    for (const q of this.aiQuestions) {
+      const answer = this.getQuestionAnswer(q);
+      if (answer !== null) {
+        answers.push({
+          question_id: q.id,
+          question: q.question,
+          answer
+        });
+      }
+    }
 
+    this.aiRequestSub?.unsubscribe();
+    this.aiContextSnapshot = context;
+    this.aiError = null;
     this.isGeneratingDescription = true;
 
-    // Static preview generation — ready to replace with Gen AI backend service call
-    setTimeout(() => {
-      const safeTitle = this.escapeHtml(title);
-      const safeType = this.escapeHtml(typeLabel);
-      const safeCategory = this.escapeHtml(categoryLabel);
-      const safeSubject = this.escapeHtml(subjectLabel);
-
-      const categoryPart = safeCategory ? ` in the <strong>${safeCategory}</strong> domain` : '';
-      const generatedHtml = `
-        <p>We are looking for a skilled freelancer for <strong>${safeTitle}</strong> (${safeType})${categoryPart}, focusing on <strong>${safeSubject}</strong>.</p>
-        <p><strong>Key Objectives &amp; Deliverables:</strong></p>
-        <ul>
-          <li>Plan, design, and deliver high-quality work aligned with <strong>${safeSubject}</strong> best practices.</li>
-          <li>Share regular progress updates and milestone deliverables via the TalentHub Contract Diary.</li>
-          <li>Collaborate closely on reviews, feedback iterations, and final handover documentation.</li>
-        </ul>
-        <p><strong>What We're Looking For:</strong></p>
-        <ul>
-          <li>Proven experience in ${safeSubject}${safeCategory ? ` and ${safeCategory}` : ''} with a strong portfolio.</li>
-          <li>Clear communication, reliable timelines, and commitment to quality delivery.</li>
-        </ul>
-      `.trim();
-
-      const descControl = this.contractForm.get('contractDescription');
-      descControl?.setValue(generatedHtml);
-      descControl?.markAsDirty();
-      descControl?.markAsTouched();
-
-      this.isGeneratingDescription = false;
-      this.toastService.show('Contract description generated with AI!', 'success');
-    }, 650);
+    this.aiRequestSub = this.aiIntelligenceService
+      .generateContractDescription({
+        ...context,
+        mode: 'guided',
+        answers
+      })
+      .subscribe({
+        next: (response) => {
+          this.isGeneratingDescription = false;
+          this.applyGeneratedDescription(response?.data?.description || '', 'guided');
+        },
+        error: (err) => {
+          this.isGeneratingDescription = false;
+          const serviceErr = this.aiIntelligenceService.extractError(err);
+          this.aiError = serviceErr.message;
+          this.toastService.show(serviceErr.message, 'error');
+        }
+      });
   }
 
-  private escapeHtml(value: string): string {
-    return value
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+  resolveInputType(question: ContractFollowUpQuestion): ContractQuestionInputType {
+    if (question.input_type === 'multi_select' && question.options?.length) {
+      return 'multi_select';
+    }
+    if (question.input_type === 'text' || !question.options?.length) {
+      return 'text';
+    }
+    return 'single_select';
+  }
+
+  selectSingleOption(question: ContractFollowUpQuestion, option: string): void {
+    if (this.isGeneratingDescription) return;
+    if (this.selectedSingleAnswers[question.id] === option && !question.required) {
+      delete this.selectedSingleAnswers[question.id];
+    } else {
+      this.selectedSingleAnswers[question.id] = option;
+      this.customAnswers[question.id] = '';
+    }
+  }
+
+  toggleMultiOption(questionId: string, option: string): void {
+    if (this.isGeneratingDescription) return;
+    const current = this.selectedMultiAnswers[questionId] || [];
+    const exists = current.includes(option);
+    this.selectedMultiAnswers[questionId] = exists
+      ? current.filter(item => item !== option)
+      : [...current, option];
+  }
+
+  isMultiOptionSelected(questionId: string, option: string): boolean {
+    return (this.selectedMultiAnswers[questionId] || []).includes(option);
+  }
+
+  onCustomAnswerInput(question: ContractFollowUpQuestion, value: string): void {
+    this.customAnswers[question.id] = value;
+    if (this.resolveInputType(question) === 'single_select' && value.trim().length > 0) {
+      delete this.selectedSingleAnswers[question.id];
+    }
+  }
+
+  isQuestionAnswered(question: ContractFollowUpQuestion): boolean {
+    return this.getQuestionAnswer(question) !== null;
+  }
+
+  private getQuestionAnswer(question: ContractFollowUpQuestion): string | string[] | null {
+    const inputType = this.resolveInputType(question);
+    const customText = (this.customAnswers[question.id] || '').trim();
+
+    if (inputType === 'multi_select') {
+      const selected = [...(this.selectedMultiAnswers[question.id] || [])];
+      if (customText && !selected.includes(customText)) {
+        selected.push(customText);
+      }
+      return selected.length > 0 ? selected : null;
+    }
+
+    if (inputType === 'single_select') {
+      if (customText) return customText;
+      const selected = (this.selectedSingleAnswers[question.id] || '').trim();
+      return selected ? selected : null;
+    }
+
+    return customText || null;
+  }
+
+  private applyGeneratedDescription(description: string, mode: ContractGeneratorMode): void {
+    const cleanDescription = description.trim();
+    if (!cleanDescription) {
+      this.toastService.show(
+        'AI returned an empty description. Please try again.',
+        'warning'
+      );
+      return;
+    }
+
+    this.contractForm.patchValue({
+      contractDescription: cleanDescription
+    });
+    const descControl = this.contractForm.get('contractDescription');
+    descControl?.markAsDirty();
+    descControl?.markAsTouched();
+
+    this.lastAiGeneratedMode = mode;
+    this.isAiPanelOpen = false;
+    this.toastService.show(
+      mode === 'guided'
+        ? 'Guided contract description generated with AI! You can edit it freely below.'
+        : 'Contract description generated with AI! You can edit it freely below.',
+      'success'
+    );
+  }
+
+  private readCurrentAiContext(): ContractQuestionsRequest {
+    const title = (this.contractForm.get('contractTitle')?.value || '').trim();
+    const typeVal = this.contractForm.get('contractType')?.value || '';
+    const categoryVal = this.contractForm.get('contractCategory')?.value || '';
+    const subjectVal = this.contractForm.get('contractSubject')?.value || '';
+
+    return {
+      contract_title: title,
+      contract_type: typeVal ? this.getOptionLabel(this.contractTypeOptions, typeVal) : '',
+      contract_category: categoryVal
+        ? this.getOptionLabel(this.contractCategoryOptions, categoryVal)
+        : (this.contractCategoryOptions.length === 0 ? 'General' : ''),
+      contract_subject: subjectVal ? this.getOptionLabel(this.contractSubjectOptions, subjectVal) : ''
+    };
+  }
+
+  private validateAndBuildAiContext(): ContractQuestionsRequest | null {
+    const title = (this.contractForm.get('contractTitle')?.value || '').trim();
+    const typeVal = this.contractForm.get('contractType')?.value || '';
+    const categoryVal = this.contractForm.get('contractCategory')?.value || '';
+    const subjectVal = this.contractForm.get('contractSubject')?.value || '';
+
+    const needsCategory = this.contractCategoryOptions.length > 0 && !categoryVal;
+
+    if (!title || !typeVal || needsCategory || !subjectVal) {
+      if (!title) this.contractForm.get('contractTitle')?.markAsTouched();
+      if (!typeVal) this.contractForm.get('contractType')?.markAsTouched();
+      if (needsCategory) this.contractForm.get('contractCategory')?.markAsTouched();
+      if (!subjectVal) this.contractForm.get('contractSubject')?.markAsTouched();
+
+      this.toastService.show(
+        'Please fill Contract Title, Type, Category, and Subject first to use AI.',
+        'warning'
+      );
+      return null;
+    }
+
+    return this.readCurrentAiContext();
+  }
+
+  private resetAiWorkflowState(): void {
+    this.aiMode = null;
+    this.aiError = null;
+    this.aiQuestions = [];
+    this.clearAnswerSelections();
+  }
+
+  private clearAnswerSelections(): void {
+    this.selectedSingleAnswers = {};
+    this.selectedMultiAnswers = {};
+    this.customAnswers = {};
   }
 
   private getOptionLabel(options: InputOption[], value: string): string {

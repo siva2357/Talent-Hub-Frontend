@@ -9,6 +9,10 @@ import {
   ChatRequest,
   ChatResponseData,
   ChatStreamEvent,
+  ContractGenerateRequest,
+  ContractGenerateResponseData,
+  ContractQuestionsRequest,
+  ContractQuestionsResponseData,
   DeleteSessionData,
   SessionHistoryData
 } from '../models/ai-intelligence.model';
@@ -30,6 +34,7 @@ export class AiIntelligenceService {
   private readonly baseUrl = (environment.aiIntelligenceUrl || 'http://localhost:8000').replace(/\/+$/, '');
   private readonly chatBaseUrl = `${this.baseUrl}/api/v1/chat`;
   private readonly defaultAppCode = environment.appCode || 'TH';
+  private readonly agentsBaseUrl = `${this.baseUrl}/api/v1/agents/${this.defaultAppCode.toLowerCase()}`;
 
   private buildJsonHeaders(): HttpHeaders {
     return new HttpHeaders({ 'Content-Type': 'application/json' });
@@ -210,6 +215,38 @@ export class AiIntelligenceService {
   deleteSession(sessionId: string): Observable<APIResponse<DeleteSessionData>> {
     return this.http.delete<APIResponse<DeleteSessionData>>(
       `${this.chatBaseUrl}/sessions/${encodeURIComponent(sessionId)}`
+    );
+  }
+
+  // =========================================================
+  // Contract Generator Agents
+  // =========================================================
+
+  /**
+   * Step 1 (Human-in-the-Loop): Generate follow-up contract questions
+   * POST /api/v1/agents/th/contract-generator/questions
+   */
+  getContractFollowUpQuestions(
+    payload: ContractQuestionsRequest
+  ): Observable<APIResponse<ContractQuestionsResponseData>> {
+    return this.http.post<APIResponse<ContractQuestionsResponseData>>(
+      `${this.agentsBaseUrl}/contract-generator/questions`,
+      payload,
+      { headers: this.buildJsonHeaders() }
+    );
+  }
+
+  /**
+   * Step 2 (Guided HITL) or 1-Click Auto: Generate editable Rich Text HTML contract description
+   * POST /api/v1/agents/th/contract-generator/generate
+   */
+  generateContractDescription(
+    payload: ContractGenerateRequest
+  ): Observable<APIResponse<ContractGenerateResponseData>> {
+    return this.http.post<APIResponse<ContractGenerateResponseData>>(
+      `${this.agentsBaseUrl}/contract-generator/generate`,
+      payload,
+      { headers: this.buildJsonHeaders() }
     );
   }
 
