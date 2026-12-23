@@ -21,10 +21,13 @@
                  ===================================== -->
             @if (isFreelancer && contract.matchPercentage !== undefined) {
             <div class="contract-header-status">
-                <app-badge [label]="contract.matchPercentage + '% Match (' + contract.matchCategory + ')'" [variant]="
-                            contract.matchCategory === 'High'
+                @if (contract.matchRank !== undefined) {
+                <span class="contract-rank-pill">#{{ contract.matchRank }}</span>
+                }
+                <app-badge [label]="contract.matchPercentage + '% Score'" [variant]="
+                            contract.matchPercentage >= 80
                                 ? 'success'
-                                : contract.matchCategory === 'Average'
+                                : contract.matchPercentage >= 60
                                     ? 'warning'
                                     : 'danger'
                         " appearance="subtle" [rounded]="true" size="small">
@@ -282,6 +285,51 @@
 
     </div>
 
+    }
+
+
+    <!-- =========================================
+         AI SHORTLIST INSIGHTS (FREELANCER)
+         ========================================= -->
+
+    @if (isFreelancer && (contract.shortlistChancePercent !== undefined || contract.matchReasoning)) {
+    <div class="contract-ai-insight">
+        @if (contract.shortlistChancePercent !== undefined) {
+        <div class="contract-shortlist-row">
+            <span class="contract-shortlist-label">
+                <i class="bi bi-stars"></i> Shortlist Chance
+            </span>
+            <app-badge
+                [label]="contract.shortlistChancePercent + '% · ' + (contract.shortlistTier || 'Match')"
+                [variant]="
+                    contract.shortlistChancePercent >= 75
+                        ? 'success'
+                        : contract.shortlistChancePercent >= 50
+                            ? 'warning'
+                            : 'danger'
+                "
+                appearance="subtle"
+                [rounded]="true"
+                size="small">
+            </app-badge>
+        </div>
+        }
+
+        @if (contract.matchedSkills?.length) {
+        <div class="contract-matched-skills">
+            @for (skill of contract.matchedSkills!.slice(0, 4); track skill) {
+            <span class="contract-matched-skill-pill">{{ skill }}</span>
+            }
+            @if (contract.matchedSkills!.length > 4) {
+            <span class="contract-matched-skill-more">+{{ contract.matchedSkills!.length - 4 }}</span>
+            }
+        </div>
+        }
+
+        @if (contract.matchReasoning) {
+        <p class="contract-ai-reason mb-0">{{ contract.matchReasoning }}</p>
+        }
+    </div>
     }
 
 

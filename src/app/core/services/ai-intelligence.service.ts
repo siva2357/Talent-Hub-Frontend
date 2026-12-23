@@ -1,5 +1,5 @@
 import { Injectable, NgZone, inject } from '@angular/core';
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { TokenService } from './token.service';
@@ -11,10 +11,16 @@ import {
   ChatStreamEvent,
   ContractGenerateRequest,
   ContractGenerateResponseData,
+  ContractMatchRequest,
+  ContractMatchResponseData,
   ContractQuestionsRequest,
   ContractQuestionsResponseData,
   DeleteSessionData,
-  SessionHistoryData
+  FinancialAdvisorResponseData,
+  FreelancerFinancialReportData,
+  SessionHistoryData,
+  TalentMatchRequest,
+  TalentMatchResponseData
 } from '../models/ai-intelligence.model';
 
 export interface AiServiceError {
@@ -247,6 +253,78 @@ export class AiIntelligenceService {
       `${this.agentsBaseUrl}/contract-generator/generate`,
       payload,
       { headers: this.buildJsonHeaders() }
+    );
+  }
+
+  // =========================================================
+  // Talent Matcher Agent
+  // =========================================================
+
+  /**
+   * Match & rank Top 10 freelancers for client requirements
+   * POST /api/v1/agents/th/talent-matcher
+   */
+  talentMatching(
+    payload: TalentMatchRequest
+  ): Observable<APIResponse<TalentMatchResponseData>> {
+    return this.http.post<APIResponse<TalentMatchResponseData>>(
+      `${this.agentsBaseUrl}/talent-matcher`,
+      payload,
+      { headers: this.buildJsonHeaders() }
+    );
+  }
+
+  // =========================================================
+  // Financial Advisor Agent (Client)
+  // =========================================================
+
+  /**
+   * Client AI Financial Advisor (spend history, on-time payments & funding plan)
+   * GET /api/v1/agents/th/financial-advisor?role=client&currency=INR
+   */
+  getClientFinancialAdvice(
+    role: string = 'client',
+    currency: string = 'INR'
+  ): Observable<APIResponse<FinancialAdvisorResponseData>> {
+    const params = new HttpParams()
+      .set('role', role)
+      .set('currency', currency);
+
+    return this.http.get<APIResponse<FinancialAdvisorResponseData>>(
+      `${this.agentsBaseUrl}/financial-advisor`,
+      { params }
+    );
+  }
+
+  // =========================================================
+  // Contract Matcher Agent (Freelancer)
+  // =========================================================
+
+  /**
+   * Freelancer Contract Matcher (highest shortlist probability & card score percentages)
+   * POST /api/v1/agents/th/contract-matcher
+   */
+  matchContractsForFreelancer(
+    payload: ContractMatchRequest
+  ): Observable<APIResponse<ContractMatchResponseData>> {
+    return this.http.post<APIResponse<ContractMatchResponseData>>(
+      `${this.agentsBaseUrl}/contract-matcher`,
+      payload,
+      { headers: this.buildJsonHeaders() }
+    );
+  }
+
+  // =========================================================
+  // Financial Report Agent (Freelancer)
+  // =========================================================
+
+  /**
+   * Freelancer AI Earnings Target, Milestones & Growth Report
+   * GET /api/v1/agents/th/financial-report
+   */
+  getFreelancerFinancialReport(): Observable<APIResponse<FreelancerFinancialReportData>> {
+    return this.http.get<APIResponse<FreelancerFinancialReportData>>(
+      `${this.agentsBaseUrl}/financial-report`
     );
   }
 

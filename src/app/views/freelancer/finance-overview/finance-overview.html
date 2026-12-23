@@ -161,7 +161,7 @@
         }
       </div>
 
-      <!-- Right Column (col-5): AI Earnings Target & Finance Score (Vertically Stacked) -->
+      <!-- Right Column (col-5): AI Earnings Target & Finance Score (On-Demand Trigger) -->
       <div class="col-12 col-lg-5">
         <div class="glass-card ai-finance-goal-card ai-finance-sticky rounded-4 p-3 p-md-4 bg-white border">
           <!-- Card Header -->
@@ -171,58 +171,99 @@
                 <i class="bi bi-stars"></i>
               </div>
               <div class="min-w-0">
-                <h2 class="fs-6 fw-bold text-dark mb-0">AI Earnings Target &amp; Score</h2>
-                <span class="text-muted d-block" style="font-size: 0.74rem;">Net earnings progress &amp; milestone insights</span>
+                <h2 class="fs-6 fw-bold text-dark mb-0">
+                  {{ aiReport?.title || 'AI Earnings Target & Score' }}
+                </h2>
+                <span class="text-muted d-block" style="font-size: 0.74rem;">
+                  {{ aiReport?.subtitle || 'Net earnings progress & milestone insights' }}
+                </span>
               </div>
             </div>
 
-            <app-button variant="outline-ai" size="xs"
-              [label]="isRefreshingAi ? 'Updating...' : 'Refresh'"
-              [loading]="isRefreshingAi"
-              [disabled]="isRefreshingAi"
-              (clicked)="refreshAiInsights()">
-              @if (isRefreshingAi) {
+            <app-button [variant]="aiReport ? 'outline-ai' : 'ai'" size="xs"
+              [label]="(isRefreshingAi || isLoadingAiReport) ? 'Analyzing...' : (aiReport ? 'Refresh' : 'Get AI Insights')"
+              [loading]="isRefreshingAi || isLoadingAiReport"
+              [disabled]="isRefreshingAi || isLoadingAiReport"
+              (clicked)="triggerAiInsights()">
+              @if (isRefreshingAi || isLoadingAiReport) {
               <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-              } @else {
+              } @else if (aiReport) {
               <i class="bi bi-arrow-clockwise"></i>
+              } @else {
+              <i class="bi bi-stars"></i>
               }
             </app-button>
           </div>
 
+          <!-- Loading State -->
+          @if (isLoadingAiReport && !aiReport) {
+          <div class="ai-loading-state text-center py-4 px-3">
+            <div class="spinner-border text-primary mb-2" role="status" style="width: 1.5rem; height: 1.5rem;"></div>
+            <p class="fw-semibold text-dark small mb-1">Generating AI Earnings Report...</p>
+            <p class="text-muted mb-0" style="font-size: 0.76rem;">
+              Analyzing your earnings, fees, milestones &amp; next contract recommendations.
+            </p>
+          </div>
+          } @else if (!aiReport) {
+          <!-- On-Demand Prompt State (Only triggered on button click) -->
+          <div class="ai-prompt-state text-center py-4 px-3">
+            <div class="ai-prompt-icon mx-auto mb-3">
+              <i class="bi bi-stars"></i>
+            </div>
+            <h3 class="fs-6 fw-bold text-dark mb-1">Unlock AI Earnings &amp; Milestone Insights</h3>
+            <p class="text-muted mb-3 mx-auto" style="font-size: 0.79rem; max-width: 340px; line-height: 1.5;">
+              Get your live milestone progress score, fee take-home ratio, and personalized AI recommendations to reach your next earnings tier faster.
+            </p>
+
+            @if (aiReportError) {
+            <div class="ai-error-inline mb-3">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ aiReportError }}
+            </div>
+            }
+
+            <app-button variant="ai" size="sm"
+              [label]="aiReportError ? 'Try Again with AI' : 'Generate AI Insights'"
+              [loading]="isLoadingAiReport"
+              [disabled]="isLoadingAiReport"
+              (clicked)="triggerAiInsights()">
+              <i class="bi bi-stars"></i>
+            </app-button>
+          </div>
+          } @else {
           <!-- Unified Progress Bar & Finance Score -->
           <div class="mb-3">
             <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
               <span class="text-uppercase fw-semibold text-muted" style="font-size: 0.68rem; letter-spacing: 0.04em;">
-                {{ aiEarningsGoal.currentTierName }} Target
+                {{ aiReport.progress.current_target_label }}
               </span>
-              <span class="score-tier-pill" [ngClass]="aiEarningsGoal.scoreTierClass">
+              <span class="score-tier-pill" [ngClass]="getScoreTierClass(aiReport.progress.progress_percent)">
                 <i class="bi bi-lightning-charge-fill"></i>
-                <span>{{ aiEarningsGoal.scoreTierLabel }}</span>
+                <span>{{ aiReport.progress.stage_badge }}</span>
               </span>
             </div>
 
             <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
               <div class="d-flex align-items-baseline gap-1 flex-wrap">
-                <span class="fw-bold text-dark fs-4">{{ aiEarningsGoal.netEarned | currency:'INR':'symbol':'1.0-0' }}</span>
-                <span class="text-muted" style="font-size: 0.78rem;">of <strong class="text-dark">{{ aiEarningsGoal.currentTarget | currency:'INR':'symbol':'1.0-0' }}</strong></span>
+                <span class="fw-bold text-dark fs-4">{{ aiReport.progress.net_earned_formatted }}</span>
+                <span class="text-muted" style="font-size: 0.78rem;">of <strong class="text-dark">{{ aiReport.progress.target_amount_formatted }}</strong></span>
               </div>
               <div class="d-flex align-items-baseline gap-1">
-                <span class="finance-big-score">{{ aiEarningsGoal.financeScore }}%</span>
+                <span class="finance-big-score">{{ aiReport.progress.progress_percent | number:'1.0-0' }}%</span>
                 <span class="text-muted small fw-semibold">/ 100%</span>
               </div>
             </div>
 
             <div class="goal-progress-track mb-1">
-              <div class="goal-progress-fill" [style.width.%]="aiEarningsGoal.financeScore"></div>
+              <div class="goal-progress-fill" [style.width.%]="aiReport.progress.progress_percent"></div>
             </div>
 
             <div class="d-flex justify-content-between text-muted" style="font-size: 0.72rem;">
-              <span class="fw-semibold">{{ aiEarningsGoal.rangeStart | currency:'INR':'symbol':'1.0-0' }}</span>
-              <span class="fw-semibold text-dark">{{ aiEarningsGoal.currentTarget | currency:'INR':'symbol':'1.0-0' }}</span>
+              <span class="fw-semibold">₹0</span>
+              <span class="fw-semibold text-dark">{{ aiReport.progress.target_amount_formatted }}</span>
             </div>
             <div class="text-muted mt-1" style="font-size: 0.73rem;">
-              <strong class="text-dark">{{ aiEarningsGoal.remainingToTarget | currency:'INR':'symbol':'1.0-0' }}</strong> remaining · Next:
-              <strong class="ai-accent-text">{{ aiEarningsGoal.nextTarget | currency:'INR':'symbol':'1.0-0' }}</strong>
+              <strong class="text-dark">{{ aiReport.progress.remaining_amount_formatted }}</strong> remaining &middot; Next:
+              <strong class="ai-accent-text">{{ aiReport.progress.next_target_formatted }}</strong>
             </div>
           </div>
 
@@ -231,72 +272,80 @@
             <div class="col-6">
               <div class="goal-metric-tile p-2 p-sm-3 rounded-3">
                 <span class="goal-metric-label">Gross Earned</span>
-                <div class="goal-metric-value text-dark">{{ stats.totalEarned | currency:'INR':'symbol':'1.0-0' }}</div>
-                <span class="goal-metric-sub">Fees: -{{ stats.platformFees | currency:'INR':'symbol':'1.0-0' }}</span>
+                <div class="goal-metric-value text-dark">{{ aiReport.metrics.gross_earned_formatted }}</div>
+                <span class="goal-metric-sub">{{ aiReport.metrics.gross_earned_subtitle }}</span>
               </div>
             </div>
             <div class="col-6">
               <div class="goal-metric-tile p-2 p-sm-3 rounded-3">
                 <span class="goal-metric-label">Net After Fees</span>
-                <div class="goal-metric-value text-success">{{ aiEarningsGoal.netEarned | currency:'INR':'symbol':'1.0-0' }}</div>
-                <span class="goal-metric-sub">{{ aiEarningsGoal.retentionPercent }}% take-home</span>
+                <div class="goal-metric-value text-success">{{ aiReport.metrics.net_after_fees_formatted }}</div>
+                <span class="goal-metric-sub">{{ aiReport.metrics.net_after_fees_subtitle }}</span>
               </div>
             </div>
             <div class="col-6">
               <div class="goal-metric-tile p-2 p-sm-3 rounded-3">
                 <span class="goal-metric-label">To Hit Target</span>
-                <div class="goal-metric-value ai-accent-text">{{ aiEarningsGoal.remainingToTarget | currency:'INR':'symbol':'1.0-0' }}</div>
-                <span class="goal-metric-sub">Target: {{ aiEarningsGoal.currentTarget | currency:'INR':'symbol':'1.0-0' }}</span>
+                <div class="goal-metric-value ai-accent-text">{{ aiReport.metrics.to_hit_target_formatted }}</div>
+                <span class="goal-metric-sub">{{ aiReport.metrics.to_hit_target_subtitle }}</span>
               </div>
             </div>
             <div class="col-6">
               <div class="goal-metric-tile p-2 p-sm-3 rounded-3">
                 <span class="goal-metric-label">Recommended Next</span>
-                <div class="goal-metric-value text-primary">{{ aiEarningsGoal.recommendedNextContract | currency:'INR':'symbol':'1.0-0' }}+</div>
-                <span class="goal-metric-sub">~{{ aiEarningsGoal.estimatedContractsNeeded }} contract(s) to {{ aiEarningsGoal.currentTargetLabel }}</span>
+                <div class="goal-metric-value text-primary">{{ aiReport.metrics.recommended_next_formatted }}</div>
+                <span class="goal-metric-sub">{{ aiReport.metrics.recommended_next_subtitle }}</span>
               </div>
             </div>
           </div>
 
           <!-- Milestone Ladder Checkpoints (2x2 Grid) -->
+          @if (aiReport.milestones.length) {
           <div class="row g-2 mb-3">
-            @for (step of aiEarningsGoal.milestones; track step.target) {
+            @for (step of aiReport.milestones; track step.id) {
             <div class="col-6">
               <div class="milestone-chip w-100 h-100"
-                [class.is-achieved]="step.achieved"
-                [class.is-current]="step.isCurrent">
-                <i class="bi" [ngClass]="step.achieved ? 'bi-check-circle-fill text-success' : (step.isCurrent ? 'bi-flag-fill ai-accent-text' : 'bi-lock text-muted')"></i>
+                [class.is-achieved]="isMilestoneCompleted(step.status)"
+                [class.is-current]="isMilestoneActive(step.status)">
+                <i class="bi"
+                  [ngClass]="isMilestoneCompleted(step.status) ? 'bi-check-circle-fill text-success' : (isMilestoneActive(step.status) ? 'bi-flag-fill ai-accent-text' : 'bi-lock text-muted')"></i>
                 <div class="lh-sm min-w-0">
-                  <span class="d-block fw-bold text-truncate" style="font-size: 0.78rem;">{{ step.label }}</span>
-                  <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">{{ step.tier }}</span>
+                  <span class="d-block fw-bold text-truncate" style="font-size: 0.78rem;">{{ step.amount_formatted }}</span>
+                  <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">{{ step.label }}</span>
                 </div>
               </div>
             </div>
             }
           </div>
+          }
 
           <!-- AI Growth Coach Recommendation (Vertically Stacked) -->
+          @if (aiReport.growth_recommendation) {
           <div class="ai-motivation-box p-3 rounded-3">
             <div class="d-flex align-items-start gap-2 mb-2">
               <i class="bi bi-trophy-fill text-warning mt-1 flex-shrink-0" style="font-size: 0.95rem;"></i>
               <div style="font-size: 0.8rem; line-height: 1.5;">
-                <strong class="text-dark d-block mb-1">AI Growth Recommendation · {{ aiEarningsGoal.recommendedNextContract | currency:'INR':'symbol':'1.0-0' }}+ Contracts</strong>
-                <span class="text-secondary">{{ aiEarningsGoal.motivationSummary }}</span>
+                <strong class="text-dark d-block mb-1">{{ aiReport.growth_recommendation.headline }}</strong>
+                <span class="text-secondary">{{ aiReport.growth_recommendation.summary }}</span>
               </div>
             </div>
 
+            @if (aiReport.growth_recommendation.action_cards.length) {
             <div class="d-flex flex-column gap-2 mt-2">
-              @for (rec of aiEarningsGoal.growthRecommendations; track rec.title) {
+              @for (card of aiReport.growth_recommendation.action_cards; track card.id) {
               <div class="ai-rec-tip-card p-2 rounded-3">
                 <div class="d-flex align-items-center gap-1 fw-semibold text-dark mb-1" style="font-size: 0.76rem;">
-                  <i class="bi ai-accent-text" [ngClass]="rec.icon"></i>
-                  <span>{{ rec.title }}</span>
+                  <i class="bi ai-accent-text" [ngClass]="getActionCardIconClass(card.icon)"></i>
+                  <span>{{ card.title }}</span>
                 </div>
-                <p class="text-muted mb-0" style="font-size: 0.73rem; line-height: 1.45;">{{ rec.tip }}</p>
+                <p class="text-muted mb-0" style="font-size: 0.73rem; line-height: 1.45;">{{ card.description }}</p>
               </div>
               }
             </div>
+            }
           </div>
+          }
+          }
         </div>
       </div>
 

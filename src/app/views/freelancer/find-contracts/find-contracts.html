@@ -24,10 +24,10 @@
         <app-button
           variant="ai"
           size="md"
-          [label]="isAIMatching ? 'Matching Resume...' : 'AI Contract Match'"
+          [label]="isAIMatching ? 'Matching Contracts...' : 'AI Contract Match'"
           [loading]="isAIMatching"
           [disabled]="isAIMatching || isLoading"
-          title="Match open contracts to your resume and skills with AI"
+          title="Match open contracts by shortlist probability using your skills, category & budget"
           (clicked)="runAiContractMatch()">
           @if (isAIMatching) {
             <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
@@ -98,10 +98,10 @@
         @if (isAIApplied && activeTab === 'discover') {
         <div class="ai-match-banner d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2 mt-3 p-3 rounded-3">
           <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-file-earmark-person-fill ai-banner-icon"></i>
+            <i class="bi bi-stars ai-banner-icon"></i>
             <div class="small">
               <strong class="text-dark">AI Contract Match Active</strong>
-              <span class="text-muted ms-1">Showing contracts ranked by static resume &amp; skill relevance preview.</span>
+              <span class="text-muted ms-1">{{ aiMatchSummary || 'Showing open contracts ranked by shortlist probability.' }}</span>
             </div>
           </div>
           <app-button

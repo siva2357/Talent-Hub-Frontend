@@ -146,3 +146,261 @@ export interface ContractGenerateResponseData {
   prompt_tokens: number | null;
   completion_tokens: number | null;
 }
+
+// =========================================================
+// TALENT MATCHER AGENT
+// =========================================================
+
+export type TalentMatchExperience = 'beginner' | 'intermediate' | 'expert';
+
+export type TalentMatchAvailability = 'part_time' | 'full_time';
+
+export type TalentMatchScoreRange = '0-55%' | '55-85%' | '85-100%' | 'all';
+
+export interface TalentMatchRequest {
+  skills?: string[];
+  experience?: TalentMatchExperience | null;
+  availability?: TalentMatchAvailability | null;
+  score_range?: TalentMatchScoreRange;
+  top_k?: number;
+}
+
+export interface TalentMatchFiltersApplied {
+  skills: string[];
+  experience: string | null;
+  availability: string | null;
+  score_range: string;
+  top_k: number;
+}
+
+export interface TalentMatchItem {
+  rank: number;
+  freelancer_id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  profile_photo: string;
+  country: string;
+  city: string;
+  state: string;
+  skills: string[];
+  availability: string[];
+  experience_level: string;
+  active_contracts: number;
+  completed_contracts: number;
+  talent_score: number;
+  score_bucket: string;
+  score_is_estimated: boolean;
+  match_score: number;
+  matched_skills: string[];
+  missing_skills: string[];
+  match_reason: string;
+}
+
+export interface TalentMatchResponseData {
+  app_code: string;
+  agent: string;
+  tool_used: string;
+  filters_applied: TalentMatchFiltersApplied;
+  total_evaluated: number;
+  total_matched: number;
+  ai_ranked: boolean;
+  model: string;
+  matches: TalentMatchItem[];
+}
+
+// =========================================================
+// FINANCIAL ADVISOR AGENT (CLIENT)
+// =========================================================
+
+export type FinancialInsightSeverity = 'positive' | 'warning' | 'negative' | 'info' | 'neutral';
+
+export interface FinancialAdvisorMetrics {
+  currency: string;
+  total_balance: number;
+  total_spent: number;
+  escrow_balance: number;
+  upcoming_payments: number;
+  platform_fees_paid: number;
+  platform_fee_percent: number;
+  total_outflow: number;
+  total_outflow_formatted: string;
+  total_outflow_subtitle: string;
+  contracts_count: number;
+  current_avg_contract: number;
+  current_avg_contract_formatted: string;
+  current_avg_contract_subtitle: string;
+  next_invest_ai: number;
+  next_invest_ai_formatted: string;
+  next_invest_ai_subtitle: string;
+  pending_funding: number;
+  pending_funding_formatted: string;
+  pending_funding_subtitle: string;
+}
+
+export interface FinancialAdvisorPaymentBehavior {
+  total_invoices: number;
+  paid_invoices: number;
+  unpaid_or_pending_invoices: number;
+  escrow_funded_count: number;
+  payments_released_count: number;
+  on_time_invoices: number;
+  on_time_payment_rate: number;
+  reliability_tier: string;
+}
+
+export interface FinancialAdvisorInsight {
+  id: string;
+  icon: string;
+  severity: FinancialInsightSeverity | string;
+  title: string;
+  description: string;
+}
+
+export interface FinancialAdvisorResponseData {
+  app_code: string;
+  agent: string;
+  role: string;
+  tools_used: string[];
+  title: string;
+  subtitle: string;
+  summary: string;
+  metrics: FinancialAdvisorMetrics;
+  payment_behavior: FinancialAdvisorPaymentBehavior;
+  insights: FinancialAdvisorInsight[];
+  ai_outlook: string;
+  ai_generated: boolean;
+  model: string;
+}
+
+// =========================================================
+// CONTRACT MATCHER AGENT (FREELANCER)
+// =========================================================
+
+export interface ContractMatchRequest {
+  skills?: string[];
+  category?: string | null;
+  budget?: number | null;
+  top_k?: number;
+}
+
+export interface ContractMatchItem {
+  rank: number;
+  contract_id: string;
+  contract_title: string;
+  client_name: string;
+  industry: string;
+  estimated_budget: number;
+  estimated_budget_formatted: string;
+  contract_type: string;
+  contract_subject: string;
+  total_duration: string;
+  status: string;
+  has_applied: boolean;
+  has_saved: boolean;
+  description_preview: string;
+  score_percent: number;
+  shortlist_chance_percent: number;
+  shortlist_tier: string;
+  score_is_ai_estimated: boolean;
+  skill_match_percent: number;
+  category_match_percent: number;
+  budget_match_percent: number;
+  matched_skills: string[];
+  missing_skills: string[];
+  match_reason: string;
+}
+
+export interface ContractMatchResponseData {
+  app_code: string;
+  agent: string;
+  role: string;
+  tool_used: string;
+  total_contracts_fetched: number;
+  total_open_evaluated: number;
+  total_matched: number;
+  ai_ranked: boolean;
+  model: string;
+  matches: ContractMatchItem[];
+}
+
+// =========================================================
+// FINANCIAL REPORT AGENT (FREELANCER)
+// =========================================================
+
+export interface FreelancerFinancialProgress {
+  current_target_label: string;
+  stage_badge: string;
+  net_earned: number;
+  net_earned_formatted: string;
+  target_amount: number;
+  target_amount_formatted: string;
+  target_short_label: string;
+  progress_percent: number;
+  remaining_amount: number;
+  remaining_amount_formatted: string;
+  next_target_amount: number;
+  next_target_formatted: string;
+}
+
+export interface FreelancerFinancialMetrics {
+  currency: string;
+  gross_earned: number;
+  gross_earned_formatted: string;
+  platform_fees_deducted: number;
+  fee_percent: number;
+  gross_earned_subtitle: string;
+  net_after_fees: number;
+  net_after_fees_formatted: string;
+  take_home_percent: number;
+  net_after_fees_subtitle: string;
+  to_hit_target: number;
+  to_hit_target_formatted: string;
+  to_hit_target_subtitle: string;
+  recommended_next_contract: number;
+  recommended_next_formatted: string;
+  contracts_to_target: number;
+  recommended_next_subtitle: string;
+  total_contracts: number;
+  completed_contracts: number;
+  active_contracts: number;
+  total_phases: number;
+  paid_phases: number;
+}
+
+export interface FreelancerFinancialMilestone {
+  id: string;
+  label: string;
+  amount: number;
+  amount_formatted: string;
+  short_label: string;
+  status: 'completed' | 'achieved' | 'active' | 'locked' | string;
+}
+
+export interface FreelancerGrowthActionCard {
+  id: string;
+  icon: string;
+  title: string;
+  description: string;
+}
+
+export interface FreelancerGrowthRecommendation {
+  headline: string;
+  summary: string;
+  action_cards: FreelancerGrowthActionCard[];
+}
+
+export interface FreelancerFinancialReportData {
+  app_code: string;
+  agent: string;
+  role: string;
+  tool_used: string;
+  title: string;
+  subtitle: string;
+  progress: FreelancerFinancialProgress;
+  metrics: FreelancerFinancialMetrics;
+  milestones: FreelancerFinancialMilestone[];
+  growth_recommendation: FreelancerGrowthRecommendation;
+  ai_generated: boolean;
+  model: string;
+}

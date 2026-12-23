@@ -22,4 +22,9 @@ export interface TalentCardData {
   matchPercentage?: number;
   matchCategory?: string;
   matchReasoning?: string;
+  matchRank?: number;
+  matchedSkills?: string[];
+  missingSkills?: string[];
+  talentScore?: number;
+  scoreBucket?: string;
 }

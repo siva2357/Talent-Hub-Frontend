@@ -1,7 +1,11 @@
-import { Component, OnInit, AfterViewInit, ViewChild, TemplateRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, AfterViewInit, ViewChild, TemplateRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { TransactionService } from '../../../core/services/transaction.service';
+import { AiIntelligenceService } from '../../../core/services/ai-intelligence.service';
+import { ToastService } from '../../../core/services/ui/toast.service';
+import { FreelancerFinancialReportData } from '../../../core/models/ai-intelligence.model';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { StatCard } from '../../../library/shared/components/stat-card/stat-card';
@@ -16,7 +20,7 @@ import { DropdownItem, StatCardData, TableColumn } from '../../../core/models/ui
   templateUrl: './finance-overview.html',
   styleUrl: './finance-overview.css'
 })
-export class FinanceOverview implements OnInit, AfterViewInit {
+export class FinanceOverview implements OnInit, AfterViewInit, OnDestroy {
   stats: any = {
     totalEarned: 0,
     platformFees: 0,
@@ -28,7 +32,13 @@ export class FinanceOverview implements OnInit, AfterViewInit {
 
   contractEarnings: any[] = [];
   loading: boolean = true;
+
+  // On-demand Freelancer AI Financial Report state
+  aiReport: FreelancerFinancialReportData | null = null;
+  isLoadingAiReport: boolean = false;
   isRefreshingAi: boolean = false;
+  aiReportError: string | null = null;
+  private aiReportSub: Subscription | null = null;
 
   @ViewChild('contractTpl') contractTpl!: TemplateRef<any>;
   @ViewChild('typeTpl') typeTpl!: TemplateRef<any>;
@@ -45,7 +55,16 @@ export class FinanceOverview implements OnInit, AfterViewInit {
   columns: TableColumn[] = [];
   statCardsData: StatCardData[] = [];
 
-  constructor(private transactionService: TransactionService, private http: HttpClient) { }
+  constructor(
+    private transactionService: TransactionService,
+    private aiIntelligenceService: AiIntelligenceService,
+    private toastService: ToastService,
+    private http: HttpClient
+  ) { }
+
+  ngOnDestroy(): void {
+    this.aiReportSub?.unsubscribe();
+  }
 
   ngAfterViewInit(): void {
     setTimeout(() => {
@@ -192,12 +211,86 @@ export class FinanceOverview implements OnInit, AfterViewInit {
     };
   }
 
+  triggerAiInsights(): void {
+    this.loadAiFinancialReport(!!this.aiReport);
+  }
+
   refreshAiInsights(): void {
-    this.isRefreshingAi = true;
-    // Static UI preview — ready to wire to Gen AI freelancer earnings coach endpoint
-    setTimeout(() => {
-      this.isRefreshingAi = false;
-    }, 550);
+    this.loadAiFinancialReport(true);
+  }
+
+  loadAiFinancialReport(isRefresh: boolean = false): void {
+    this.aiReportSub?.unsubscribe();
+    this.aiReportError = null;
+
+    if (isRefresh) {
+      this.isRefreshingAi = true;
+    } else {
+      this.isLoadingAiReport = true;
+    }
+
+    this.aiReportSub = this.aiIntelligenceService
+      .getFreelancerFinancialReport()
+      .subscribe({
+        next: (response) => {
+          this.isLoadingAiReport = false;
+          this.isRefreshingAi = false;
+          if (response?.success && response?.data) {
+            this.aiReport = response.data;
+            this.toastService.show(
+              response.message || 'Freelancer AI earnings report generated.',
+              'success'
+            );
+          }
+        },
+        error: (err) => {
+          this.isLoadingAiReport = false;
+          this.isRefreshingAi = false;
+          const serviceErr = this.aiIntelligenceService.extractError(err);
+          this.aiReportError = serviceErr.message;
+          this.toastService.show(serviceErr.message, 'error');
+        }
+      });
+  }
+
+  getScoreTierClass(progressPercent: number): string {
+    if (progressPercent >= 80) return 'score-high';
+    if (progressPercent >= 40) return 'score-mid';
+    return 'score-starter';
+  }
+
+  getActionCardIconClass(icon?: string): string {
+    const raw = (icon || '').trim().toLowerCase();
+    if (raw.startsWith('bi-')) return raw;
+
+    const iconMap: Record<string, string> = {
+      trend: 'bi-graph-up-arrow',
+      trending: 'bi-graph-up-arrow',
+      growth: 'bi-graph-up-arrow',
+      flag: 'bi-flag-fill',
+      milestone: 'bi-flag-fill',
+      layers: 'bi-layers-fill',
+      stack: 'bi-layers-fill',
+      clock: 'bi-clock-history',
+      shield: 'bi-shield-check',
+      check: 'bi-patch-check-fill',
+      trophy: 'bi-trophy-fill',
+      wallet: 'bi-wallet2',
+      lightbulb: 'bi-lightbulb-fill',
+      stars: 'bi-stars'
+    };
+
+    return iconMap[raw] || 'bi-stars';
+  }
+
+  isMilestoneCompleted(status: string): boolean {
+    const s = (status || '').toLowerCase();
+    return s === 'completed' || s === 'achieved' || s === 'done';
+  }
+
+  isMilestoneActive(status: string): boolean {
+    const s = (status || '').toLowerCase();
+    return s === 'active' || s === 'current' || s === 'in_progress';
   }
 
   loadData(): void {
