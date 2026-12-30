@@ -1,7 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { FeedbackService } from '../../../core/services/feedback.service';
+import { AiIntelligenceService } from '../../../core/services/ai-intelligence.service';
+import { ToastService } from '../../../core/services/ui/toast.service';
+import { FeedbackSummaryResponseData } from '../../../core/models/ai-intelligence.model';
 import { Button } from '../../../library/ui/components/button/button';
 
 export interface FeedbackCategoryItem {
@@ -20,12 +24,18 @@ export interface FeedbackCategoryItem {
   templateUrl: './feedback-reports.html',
   styleUrl: './feedback-reports.css'
 })
-export class FeedbackReports implements OnInit {
+export class FeedbackReports implements OnInit, OnDestroy {
   contractId: string = '';
   feedbackData: any = null;
   isLoading = true;
-  isRefreshingAi = false;
   error: string | null = null;
+
+  // On-demand AI Feedback Summary state (triggered only via button click)
+  aiSummaryData: FeedbackSummaryResponseData | null = null;
+  isLoadingAiSummary = false;
+  isRefreshingAi = false;
+  aiSummaryError: string | null = null;
+  private aiSummarySub: Subscription | null = null;
 
   categoriesConfig = [
     {
@@ -67,7 +77,9 @@ export class FeedbackReports implements OnInit {
 
   constructor(
     private route: ActivatedRoute,
-    private feedbackService: FeedbackService
+    private feedbackService: FeedbackService,
+    private aiIntelligenceService: AiIntelligenceService,
+    private toastService: ToastService
   ) { }
 
   ngOnInit(): void {
@@ -78,6 +90,10 @@ export class FeedbackReports implements OnInit {
       this.error = "No contract ID provided.";
       this.isLoading = false;
     }
+  }
+
+  ngOnDestroy(): void {
+    this.aiSummarySub?.unsubscribe();
   }
 
   fetchFeedback(): void {
@@ -135,101 +151,72 @@ export class FeedbackReports implements OnInit {
     return 'text-danger';
   }
 
-  // Static AI Feedback Summary & Score preview (ready to connect to Gen AI feedback analysis API)
-  get aiFeedbackAnalysis(): {
-    overallScore: number;
-    tierLabel: string;
-    tierIcon: string;
-    tierClass: string;
-    trustSignal: string;
-    summary: string;
-    categoryScores: { label: string; score: number }[];
-    topStrength: string;
-    growthTip: string;
-  } {
-    const categories = this.feedbackData?.categories || {};
-    const pros: string[] = Array.isArray(this.feedbackData?.pros) ? this.feedbackData.pros : [];
-    const cons: string[] = Array.isArray(this.feedbackData?.cons) ? this.feedbackData.cons : [];
-    const comments: string = this.feedbackData?.clientComments || '';
-    const numericRating = Number(this.feedbackData?.overallRating) || 0;
+  // =========================================================
+  // AI FEEDBACK SUMMARY AGENT (ON-DEMAND BUTTON TRIGGER)
+  // =========================================================
 
-    const categoryScores = this.categoriesConfig.map(cat => {
-      const text = String(categories[cat.key] || '');
-      return {
-        label: cat.title.replace(' (Quality)', ''),
-        score: this.scoreFeedbackText(text, numericRating)
-      };
-    });
-
-    const avgCatScore = Math.round(
-      categoryScores.reduce((sum, item) => sum + item.score, 0) / Math.max(1, categoryScores.length)
-    );
-    const prosBoost = Math.min(8, pros.length * 3);
-    const consPenalty = Math.min(18, cons.length * 5);
-    const overallScore = numericRating > 0
-      ? Math.max(20, Math.min(99, Math.round(numericRating * 20)))
-      : Math.max(25, Math.min(98, avgCatScore + prosBoost - consPenalty));
-
-    let tierLabel = 'Top Performer';
-    let tierIcon = 'bi-shield-fill-check';
-    let tierClass = 'tier-high';
-    let trustSignal = 'High Trust';
-
-    if (overallScore < 55) {
-      tierLabel = 'Needs Focus';
-      tierIcon = 'bi-shield-fill-x';
-      tierClass = 'tier-low';
-      trustSignal = 'Caution';
-    } else if (overallScore < 78) {
-      tierLabel = 'Strong & Growing';
-      tierIcon = 'bi-shield-fill-exclamation';
-      tierClass = 'tier-medium';
-      trustSignal = 'Moderate Trust';
-    }
-
-    const clientName = this.getClientName();
-    const summary = comments
-      ? `${clientName} highlighted strong delivery overall with an AI score of ${overallScore}/100. Your review reflects ${pros.length || 'solid'} noted strength(s) and ${cons.length} improvement area(s) across quality, communication, and timeliness.`
-      : `Based on the 5 client category evaluations, your contract performance scores ${overallScore}/100 (${tierLabel}), strengthening your credibility for upcoming high-value contracts.`;
-
-    const topStrength = pros.length > 0
-      ? pros.slice(0, 2).join(', ')
-      : 'Consistent professionalism and reliable milestone communication throughout delivery.';
-
-    const growthTip = cons.length > 0
-      ? `Address "${cons[0]}" proactively in your next contract diary updates to push future scores past 95/100.`
-      : 'Keep documenting phase deliverables and edge-case checks early to maintain top-tier client trust.';
-
-    return {
-      overallScore,
-      tierLabel,
-      tierIcon,
-      tierClass,
-      trustSignal,
-      summary,
-      categoryScores,
-      topStrength,
-      growthTip
-    };
+  triggerAiFeedbackSummary(): void {
+    this.loadAiFeedbackSummary(!!this.aiSummaryData);
   }
 
   refreshAiSummary(): void {
-    this.isRefreshingAi = true;
-    // Static UI preview — ready to wire to Gen AI feedback summary API
-    setTimeout(() => {
-      this.isRefreshingAi = false;
-    }, 550);
+    this.loadAiFeedbackSummary(true);
   }
 
-  private scoreFeedbackText(text: string, fallbackRating: number): number {
-    if (!text.trim()) {
-      return fallbackRating > 0 ? Math.round(fallbackRating * 20) : 78;
+  private loadAiFeedbackSummary(isRefresh: boolean): void {
+    if (!this.contractId) {
+      this.toastService.show('Contract ID is missing.', 'warning');
+      return;
     }
-    const lower = text.toLowerCase();
-    const pos = ['great', 'excellent', 'good', 'fast', 'timely', 'on time', 'professional', 'clean', 'reliable', 'clear', 'responsive', 'quality', 'strong', 'well', 'smooth', 'helpful'];
-    const neg = ['late', 'delay', 'missed', 'poor', 'bad', 'slow', 'bug', 'issue', 'unresponsive', 'incomplete', 'rework', 'problem'];
-    const posHits = pos.filter(k => lower.includes(k)).length;
-    const negHits = neg.filter(k => lower.includes(k)).length;
-    return Math.max(35, Math.min(98, 76 + posHits * 6 - negHits * 11));
+
+    this.aiSummarySub?.unsubscribe();
+    this.aiSummaryError = null;
+
+    if (isRefresh) {
+      this.isRefreshingAi = true;
+    } else {
+      this.isLoadingAiSummary = true;
+    }
+
+    this.aiSummarySub = this.aiIntelligenceService
+      .getFeedbackSummary(this.contractId)
+      .subscribe({
+        next: (response) => {
+          this.isLoadingAiSummary = false;
+          this.isRefreshingAi = false;
+
+          if (response?.success && response?.data) {
+            this.aiSummaryData = response.data;
+            this.toastService.show(
+              response.message || 'AI Feedback Summary generated.',
+              'success'
+            );
+          }
+        },
+        error: (err) => {
+          this.isLoadingAiSummary = false;
+          this.isRefreshingAi = false;
+          const serviceErr = this.aiIntelligenceService.extractError(err);
+          this.aiSummaryError = serviceErr.message;
+          this.toastService.show(serviceErr.message, 'error');
+        }
+      });
+  }
+
+  getBadgeTierClass(tone?: string, score: number = 0): string {
+    const t = (tone || '').toLowerCase();
+    if (t === 'positive' || t === 'success') return 'tier-high';
+    if (t === 'warning' || t === 'medium') return 'tier-medium';
+    if (t === 'negative' || t === 'danger') return 'tier-low';
+    if (score >= 78) return 'tier-high';
+    if (score >= 55) return 'tier-medium';
+    return 'tier-low';
+  }
+
+  getBadgeTierIcon(tone?: string, score: number = 0): string {
+    const tierClass = this.getBadgeTierClass(tone, score);
+    if (tierClass === 'tier-high') return 'bi-shield-fill-check';
+    if (tierClass === 'tier-medium') return 'bi-shield-fill-exclamation';
+    return 'bi-shield-fill-x';
   }
 }

@@ -16,11 +16,14 @@ import {
   ContractQuestionsRequest,
   ContractQuestionsResponseData,
   DeleteSessionData,
+  FeedbackSummaryResponseData,
   FinancialAdvisorResponseData,
   FreelancerFinancialReportData,
   SessionHistoryData,
   TalentMatchRequest,
-  TalentMatchResponseData
+  TalentMatchResponseData,
+  TrustScoreRequest,
+  TrustScoreResponseData
 } from '../models/ai-intelligence.model';
 
 export interface AiServiceError {
@@ -325,6 +328,59 @@ export class AiIntelligenceService {
   getFreelancerFinancialReport(): Observable<APIResponse<FreelancerFinancialReportData>> {
     return this.http.get<APIResponse<FreelancerFinancialReportData>>(
       `${this.agentsBaseUrl}/financial-report`
+    );
+  }
+
+  // =========================================================
+  // Trust Score Agent (Freelancer Profile)
+  // =========================================================
+
+  /**
+   * Compute Freelancer AI Hiring Risk & Trust Score (POST)
+   * POST /api/v1/agents/th/trust-score
+   */
+  computeFreelancerTrustScore(
+    payload: TrustScoreRequest
+  ): Observable<APIResponse<TrustScoreResponseData>> {
+    return this.http.post<APIResponse<TrustScoreResponseData>>(
+      `${this.agentsBaseUrl}/trust-score`,
+      payload,
+      { headers: this.buildJsonHeaders() }
+    );
+  }
+
+  /**
+   * Get Freelancer AI Hiring Risk & Trust Score (GET)
+   * GET /api/v1/agents/th/trust-score/{freelancer_id}?contract_ids=...
+   */
+  getFreelancerTrustScore(
+    freelancerId: string,
+    contractIds?: string[]
+  ): Observable<APIResponse<TrustScoreResponseData>> {
+    let params = new HttpParams();
+    if (contractIds && contractIds.length > 0) {
+      params = params.set('contract_ids', contractIds.join(','));
+    }
+
+    return this.http.get<APIResponse<TrustScoreResponseData>>(
+      `${this.agentsBaseUrl}/trust-score/${encodeURIComponent(freelancerId)}`,
+      { params }
+    );
+  }
+
+  // =========================================================
+  // Feedback Summary Agent (Freelancer)
+  // =========================================================
+
+  /**
+   * Generate Freelancer AI Feedback Summary for a completed contract
+   * GET /api/v1/agents/th/feedback-summary/{contract_id}
+   */
+  getFeedbackSummary(
+    contractId: string
+  ): Observable<APIResponse<FeedbackSummaryResponseData>> {
+    return this.http.get<APIResponse<FeedbackSummaryResponseData>>(
+      `${this.agentsBaseUrl}/feedback-summary/${encodeURIComponent(contractId)}`
     );
   }
 

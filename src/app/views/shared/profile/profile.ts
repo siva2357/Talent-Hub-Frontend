@@ -1,9 +1,15 @@
-import { Component, OnInit, inject, HostListener } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, HostListener } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { combineLatest } from 'rxjs';
+import { combineLatest, Subscription } from 'rxjs';
 import { ProfileService } from '../../../core/services/profile.service';
 import { TokenService } from '../../../core/services/token.service';
+import { AiIntelligenceService } from '../../../core/services/ai-intelligence.service';
+import { ToastService } from '../../../core/services/ui/toast.service';
+import {
+  FreelancerFinancialReportData,
+  TrustScoreResponseData
+} from '../../../core/models/ai-intelligence.model';
 import { StatCard } from '../../../library/shared/components/stat-card/stat-card';
 import { StatCardData } from '../../../core/models/ui.model';
 import { Badge } from '../../../library/ui/components/badge/badge';
@@ -19,9 +25,11 @@ import { Button } from '../../../library/ui/components/button/button';
   templateUrl: './profile.html',
   styleUrl: './profile.css'
 })
-export class Profile implements OnInit {
+export class Profile implements OnInit, OnDestroy {
   private profileService = inject(ProfileService);
   private tokenService = inject(TokenService);
+  private aiIntelligenceService = inject(AiIntelligenceService);
+  private toastService = inject(ToastService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private location = inject(Location);
@@ -96,112 +104,191 @@ export class Profile implements OnInit {
   isLoading: boolean = true;
   error: string = '';
   isPublicView: boolean = false;
+  targetUserId: string = '';
+
+  // On-demand Freelancer AI Trust Score state (triggered only on button click)
+  trustScoreData: TrustScoreResponseData | null = null;
+  isLoadingTrustScore: boolean = false;
   isRefreshingRisk: boolean = false;
+  trustScoreError: string | null = null;
+  private trustScoreSub: Subscription | null = null;
+
+  // On-demand Freelancer AI Finance Metrics state (reuses getFreelancerFinancialReport)
+  aiFinanceReport: FreelancerFinancialReportData | null = null;
+  isLoadingFinanceAi: boolean = false;
   isRefreshingFinanceAi: boolean = false;
+  financeAiError: string | null = null;
+  private financeAiSub: Subscription | null = null;
+
   fromParam: string = '';
   contractIdParam: string = '';
   backButtonText: string = 'Back';
   backUrl: string = '/dashboard';
 
-  // Static AI Hiring Risk Score Gauge for Freelancer profiles (ready for Gen AI backend)
-  get aiHiringRiskGauge(): {
+  ngOnDestroy(): void {
+    this.trustScoreSub?.unsubscribe();
+    this.financeAiSub?.unsubscribe();
+  }
+
+  get liveTrustGauge(): {
     score: number;
-    level: string;
-    color: string;
+    outOf: number;
+    colorHex: string;
     badgeClass: string;
     arcLength: number;
     dashOffset: number;
     dotX: number;
     dotY: number;
-    summary: string;
-    factors: { label: string; value: string; statusClass: string }[];
-  } {
-    const totalContracts = this.metrics.completed + this.metrics.active;
-    const isVerified = !!this.userData?.emailVerified;
-    const portfolioCount = this.portfolio?.length || 0;
-    const skillsRaw = this.profileData?.professionalDetails?.skills;
-    const skillsCount = Array.isArray(skillsRaw)
-      ? skillsRaw.length
-      : (typeof skillsRaw === 'string' && skillsRaw.trim() ? skillsRaw.split(',').length : 0);
+    signals: { label: string; value: string; statusClass: string }[];
+    categoryScores: { label: string; score: number }[];
+  } | null {
+    const data = this.trustScoreData;
+    if (!data) return null;
 
-    let score = totalContracts === 0
-      ? 68
-      : Math.round(this.metrics.jobSuccess * 0.85);
+    const outOf = data.out_of || 100;
+    const score = Math.max(0, Math.min(outOf, Math.round(data.trust_score ?? 0)));
+    const ratio = outOf > 0 ? score / outOf : 0;
 
-    score += isVerified ? 8 : -10;
-    score += portfolioCount > 0 ? 7 : -6;
-    score += skillsCount >= 3 ? 4 : -4;
-    if (this.metrics.completed >= 1) score += 5;
-
-    score = Math.max(10, Math.min(98, score));
-
-    let level = 'High Risk';
-    let color = '#dc2626';
-    let badgeClass = 'risk-high';
-    let confidenceLabel = 'Use Escrow Guard';
-    let confidenceClass = 'text-danger';
-    let summary = 'Score below 55 indicates higher hiring risk. Recommend smaller phased milestones and clear acceptance criteria.';
-
-    if (score >= 85) {
-      level = 'Low Risk · Trusted';
-      color = '#16a34a';
-      badgeClass = 'risk-low';
-      confidenceLabel = 'Trusted Freelancer';
-      confidenceClass = 'text-success';
-      summary = 'High trust score (85–100) backed by strong delivery consistency and verified profile signals—low hiring risk.';
-    } else if (score >= 55) {
-      level = 'Medium Risk';
-      color = '#d97706';
-      badgeClass = 'risk-med';
-      confidenceLabel = 'Standard Review';
-      confidenceClass = 'text-warning-dark';
-      summary = totalContracts === 0
-        ? 'Score in the 55–85 medium range—review portfolio work and start with a scoped milestone to validate delivery.'
-        : 'Score in the 55–85 medium range—align on milestone checkpoints and deliverables before larger commitments.';
-    }
+    const colorHex = this.resolveRiskColorHex(data.color, score);
+    const badgeClass = this.resolveRiskBadgeClass(data.color, score);
 
     const arcLength = 257.61;
-    const dashOffset = +(arcLength * (1 - score / 100)).toFixed(2);
-    const angle = Math.PI * (1 - score / 100);
+    const dashOffset = +(arcLength * (1 - ratio)).toFixed(2);
+    const angle = Math.PI * (1 - ratio);
     const dotX = +(110 + 82 * Math.cos(angle)).toFixed(1);
     const dotY = +(108 - 82 * Math.sin(angle)).toFixed(1);
 
+    const signalsList = [
+      data.signals?.delivery_track_record,
+      data.signals?.profile_and_verification,
+      data.signals?.ai_hiring_confidence
+    ]
+      .filter((s): s is NonNullable<typeof s> => !!s)
+      .map(s => ({
+        label: s.label,
+        value: s.value,
+        statusClass: this.resolveSignalStatusClass(s.status)
+      }));
+
+    const catScores = data.category_scores
+      ? [
+          { label: 'Quality of Work', score: Math.round(data.category_scores.quality_of_work) },
+          { label: 'Requirements & Deliverables', score: Math.round(data.category_scores.requirements_and_deliverables) },
+          { label: 'Communication', score: Math.round(data.category_scores.communication) },
+          { label: 'Timeliness', score: Math.round(data.category_scores.timeliness) },
+          { label: 'Professionalism', score: Math.round(data.category_scores.behavior_and_professionalism) }
+        ].filter(item => !isNaN(item.score) && item.score > 0)
+      : [];
+
     return {
       score,
-      level,
-      color,
+      outOf,
+      colorHex,
       badgeClass,
       arcLength,
       dashOffset,
       dotX,
       dotY,
-      summary,
-      factors: [
-        {
-          label: 'Delivery Track Record',
-          value: totalContracts > 0 ? `${this.metrics.jobSuccess}% (${this.metrics.completed} done)` : 'New Freelancer',
-          statusClass: totalContracts > 0 && this.metrics.jobSuccess >= 80 ? 'text-success' : 'text-secondary'
-        },
-        {
-          label: 'Profile & Verification',
-          value: `${isVerified ? 'Verified' : 'Unverified'} · ${portfolioCount} portfolio`,
-          statusClass: isVerified ? 'text-success' : 'text-warning-dark'
-        },
-        {
-          label: 'AI Hiring Confidence',
-          value: confidenceLabel,
-          statusClass: confidenceClass
-        }
-      ]
+      signals: signalsList,
+      categoryScores: catScores
     };
   }
 
+  resolveRiskColorHex(color?: string, score: number = 0): string {
+    const c = (color || '').toLowerCase();
+    if (c === 'green') return '#16a34a';
+    if (c === 'amber' || c === 'yellow' || c === 'orange') return '#d97706';
+    if (c === 'red') return '#dc2626';
+    if (score >= 85) return '#16a34a';
+    if (score >= 55) return '#d97706';
+    return '#dc2626';
+  }
+
+  private resolveRiskBadgeClass(color?: string, score: number = 0): string {
+    const c = (color || '').toLowerCase();
+    if (c === 'green' || (!c && score >= 85)) return 'risk-low';
+    if (c === 'amber' || c === 'yellow' || c === 'orange' || (!c && score >= 55)) return 'risk-med';
+    return 'risk-high';
+  }
+
+  private resolveSignalStatusClass(status?: string): string {
+    const s = (status || '').toLowerCase();
+    if (s === 'positive' || s === 'good' || s === 'success') return 'text-success';
+    if (s === 'warning' || s === 'medium') return 'text-warning-dark';
+    if (s === 'negative' || s === 'danger' || s === 'high') return 'text-danger';
+    return 'text-secondary';
+  }
+
+  triggerTrustScore(): void {
+    this.loadFreelancerTrustScore(!!this.trustScoreData);
+  }
+
   refreshHiringRisk(): void {
-    this.isRefreshingRisk = true;
-    // Static UI preview — ready to wire to Gen AI hiring risk assessment endpoint
-    setTimeout(() => {
-      this.isRefreshingRisk = false;
-    }, 500);
+    this.loadFreelancerTrustScore(true);
+  }
+
+  private loadFreelancerTrustScore(isRefresh: boolean): void {
+    const freelancerId =
+      this.userData?._id ||
+      this.profileData?.userId ||
+      this.targetUserId ||
+      this.aiIntelligenceService.resolveUserId();
+
+    if (!freelancerId) {
+      this.toastService.show('Unable to determine freelancer ID for Trust Score.', 'warning');
+      return;
+    }
+
+    const contractIdsSet = new Set<string>();
+    for (const d of this.diaries || []) {
+      const cid = d?.contractId?._id || d?.contractId || d?._id;
+      if (cid) contractIdsSet.add(String(cid));
+    }
+    for (const c of this.contracts || []) {
+      const cid = c?._id || c?.contractId;
+      if (cid) contractIdsSet.add(String(cid));
+    }
+
+    const contractIds = Array.from(contractIdsSet);
+
+    this.trustScoreSub?.unsubscribe();
+    this.trustScoreError = null;
+
+    if (isRefresh) {
+      this.isRefreshingRisk = true;
+    } else {
+      this.isLoadingTrustScore = true;
+    }
+
+    this.trustScoreSub = this.aiIntelligenceService
+      .computeFreelancerTrustScore({
+        freelancer_id: String(freelancerId),
+        contract_ids: contractIds
+      })
+      .subscribe({
+        next: (response) => {
+          this.isLoadingTrustScore = false;
+          this.isRefreshingRisk = false;
+
+          if (response?.success && response?.data) {
+            this.trustScoreData = response.data;
+            if (response.data.risk_level) {
+              this.metrics.hiringRisk = response.data.risk_level.replace(/\s*Risk$/i, '').trim() || this.metrics.hiringRisk;
+            }
+            this.toastService.show(
+              response.message || `Computed AI Trust Score: ${response.data.trust_score}/${response.data.out_of}`,
+              'success'
+            );
+          }
+        },
+        error: (err) => {
+          this.isLoadingTrustScore = false;
+          this.isRefreshingRisk = false;
+          const serviceErr = this.aiIntelligenceService.extractError(err);
+          this.trustScoreError = serviceErr.message;
+          this.toastService.show(serviceErr.message, 'error');
+        }
+      });
   }
 
   // Financial Analytics stats with dummy fallback values for demo (ready for live finance summary API)
@@ -243,92 +330,57 @@ export class Profile implements OnInit {
     ];
   }
 
-  // Static AI Finance Score & Earnings Target Summary for Freelancer profile (matches finance-overview)
-  get aiFinanceMetrics(): {
-    grossEarned: number;
-    fees: number;
-    netEarned: number;
-    rangeStart: number;
-    currentTarget: number;
-    nextTarget: number;
-    remainingToTarget: number;
-    financeScore: number;
-    retentionPercent: number;
-    recommendedNextContract: number;
-    estimatedContractsNeeded: number;
-    tierName: string;
-    scoreTierLabel: string;
-    scoreTierClass: string;
-    summary: string;
-  } {
-    const m = this.profileData?.metrics || {};
-    const grossEarned = Number(m.totalEarnings) || 30000;
-    const fees = Math.round(grossEarned * 0.075) || 2250;
-    const netEarned = Math.max(0, grossEarned - fees);
+  // =========================================================
+  // AI FINANCE METRICS (FREELANCER PROFILE — ON-DEMAND TRIGGER)
+  // Reuses GET /api/v1/agents/th/financial-report
+  // =========================================================
 
-    const tiers = [
-      { target: 100000, tier: 'First Milestone' },
-      { target: 250000, tier: 'Rising Pro' },
-      { target: 500000, tier: 'Top Earner' },
-      { target: 1000000, tier: 'Elite Freelancer' }
-    ];
-
-    let idx = tiers.findIndex(t => netEarned < t.target);
-    if (idx === -1) idx = tiers.length - 1;
-
-    const currentTarget = tiers[idx].target;
-    const rangeStart = idx > 0 ? tiers[idx - 1].target : 0;
-    const nextTarget = idx < tiers.length - 1 ? tiers[idx + 1].target : currentTarget * 2;
-    const financeScore = Math.min(100, Math.round((netEarned / currentTarget) * 100));
-    const remainingToTarget = Math.max(0, Math.round(currentTarget - netEarned));
-    const retentionPercent = grossEarned > 0 ? Math.round((netEarned / grossEarned) * 100) : 92;
-    const rawTarget = remainingToTarget > 0
-      ? Math.max(40000, Math.min(75000, Math.ceil((remainingToTarget / 1.5) / 5000) * 5000))
-      : 50000;
-    const recommendedNextContract = Math.max(50000, rawTarget);
-    const netPerRec = Math.round(recommendedNextContract * (retentionPercent / 100));
-    const estimatedContractsNeeded = remainingToTarget > 0
-      ? Math.max(1, Math.ceil(remainingToTarget / Math.max(10000, netPerRec)))
-      : 0;
-
-    let scoreTierLabel = 'Getting Started';
-    let scoreTierClass = 'risk-med';
-    if (financeScore >= 80) {
-      scoreTierLabel = 'Goal Crusher';
-      scoreTierClass = 'risk-low';
-    } else if (financeScore >= 40) {
-      scoreTierLabel = 'Building Momentum';
-      scoreTierClass = 'finance-tier-mid';
-    }
-
-    const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
-    const summary = `You've retained ${fmt(netEarned)} net (${retentionPercent}% take-home) — ${financeScore}% toward ${fmt(currentTarget)}. Pitch full-scope ${fmt(recommendedNextContract)}+ milestone packages to close the remaining ${fmt(remainingToTarget)} in ~${estimatedContractsNeeded} contract${estimatedContractsNeeded > 1 ? 's' : ''}.`;
-
-    return {
-      grossEarned,
-      fees,
-      netEarned,
-      rangeStart,
-      currentTarget,
-      nextTarget,
-      remainingToTarget,
-      financeScore,
-      retentionPercent,
-      recommendedNextContract,
-      estimatedContractsNeeded,
-      tierName: tiers[idx].tier,
-      scoreTierLabel,
-      scoreTierClass,
-      summary
-    };
+  triggerFinanceAi(): void {
+    this.loadFinanceAiReport(!!this.aiFinanceReport);
   }
 
   refreshFinanceAi(): void {
-    this.isRefreshingFinanceAi = true;
-    // Static UI preview — ready to wire to Gen AI finance coach endpoint
-    setTimeout(() => {
-      this.isRefreshingFinanceAi = false;
-    }, 500);
+    this.loadFinanceAiReport(true);
+  }
+
+  private loadFinanceAiReport(isRefresh: boolean): void {
+    this.financeAiSub?.unsubscribe();
+    this.financeAiError = null;
+
+    if (isRefresh) {
+      this.isRefreshingFinanceAi = true;
+    } else {
+      this.isLoadingFinanceAi = true;
+    }
+
+    this.financeAiSub = this.aiIntelligenceService
+      .getFreelancerFinancialReport()
+      .subscribe({
+        next: (response) => {
+          this.isLoadingFinanceAi = false;
+          this.isRefreshingFinanceAi = false;
+          if (response?.success && response?.data) {
+            this.aiFinanceReport = response.data;
+            this.toastService.show(
+              response.message || 'Freelancer AI finance metrics generated.',
+              'success'
+            );
+          }
+        },
+        error: (err) => {
+          this.isLoadingFinanceAi = false;
+          this.isRefreshingFinanceAi = false;
+          const serviceErr = this.aiIntelligenceService.extractError(err);
+          this.financeAiError = serviceErr.message;
+          this.toastService.show(serviceErr.message, 'error');
+        }
+      });
+  }
+
+  getFinanceScoreTierClass(progressPercent: number): string {
+    if (progressPercent >= 80) return 'risk-low';
+    if (progressPercent >= 40) return 'finance-tier-mid';
+    return 'risk-med';
   }
 
   get canViewPortfolioDetails(): boolean {
@@ -340,8 +392,22 @@ export class Profile implements OnInit {
 
     combineLatest([this.route.params, this.route.queryParams]).subscribe(([params, queryParams]) => {
       const targetId = params['id'] || queryParams['id'];
+      this.targetUserId = targetId || '';
       this.fromParam = queryParams['from'] || '';
       this.contractIdParam = queryParams['contractId'] || '';
+
+      // Reset on-demand AI cards when switching profiles
+      this.trustScoreSub?.unsubscribe();
+      this.trustScoreData = null;
+      this.trustScoreError = null;
+      this.isLoadingTrustScore = false;
+      this.isRefreshingRisk = false;
+
+      this.financeAiSub?.unsubscribe();
+      this.aiFinanceReport = null;
+      this.financeAiError = null;
+      this.isLoadingFinanceAi = false;
+      this.isRefreshingFinanceAi = false;
 
       if (targetId) {
         this.isPublicView = true;

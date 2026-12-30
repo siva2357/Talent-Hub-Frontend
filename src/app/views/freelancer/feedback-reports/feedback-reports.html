@@ -206,7 +206,7 @@
         </div>
       </div>
 
-      <!-- Right Column (col-5): AI Performance Summary & Score -->
+      <!-- Right Column (col-5): AI Performance Summary & Score (On-Demand Trigger) -->
       <div class="col-12 col-lg-5">
         <div class="glass-card ai-feedback-card rounded-4 p-3 p-sm-4 border shadow-sm">
           <!-- Card Header -->
@@ -216,25 +216,66 @@
                 <i class="bi bi-stars"></i>
               </div>
               <div class="min-w-0">
-                <h2 class="fs-6 fw-bold text-dark mb-0 text-truncate">AI Feedback Summary</h2>
-                <span class="text-muted" style="font-size: 0.74rem;">Performance score &amp; growth insights</span>
+                <h2 class="fs-6 fw-bold text-dark mb-0 text-truncate">
+                  {{ aiSummaryData?.title || 'AI Feedback Summary' }}
+                </h2>
+                <span class="text-muted" style="font-size: 0.74rem;">
+                  {{ aiSummaryData?.subtitle || 'Performance score & growth insights' }}
+                </span>
               </div>
             </div>
 
-            <app-button variant="outline-ai" size="xs"
-              [label]="isRefreshingAi ? 'Updating...' : 'Refresh'"
-              [loading]="isRefreshingAi"
-              [disabled]="isRefreshingAi"
-              (clicked)="refreshAiSummary()">
-              @if (isRefreshingAi) {
+            <app-button [variant]="aiSummaryData ? 'outline-ai' : 'ai'" size="xs"
+              [label]="(isRefreshingAi || isLoadingAiSummary) ? 'Analyzing...' : (aiSummaryData ? 'Refresh' : 'Get AI Summary')"
+              [loading]="isRefreshingAi || isLoadingAiSummary"
+              [disabled]="isRefreshingAi || isLoadingAiSummary"
+              (clicked)="triggerAiFeedbackSummary()">
+              @if (isRefreshingAi || isLoadingAiSummary) {
               <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-              } @else {
+              } @else if (aiSummaryData) {
               <i class="bi bi-arrow-clockwise"></i>
+              } @else {
+              <i class="bi bi-stars"></i>
               }
             </app-button>
           </div>
 
-          <!-- AI Score Banner -->
+          <!-- Loading State -->
+          @if (isLoadingAiSummary && !aiSummaryData) {
+          <div class="ai-loading-state text-center py-4 px-3">
+            <div class="spinner-border text-primary mb-2" role="status" style="width: 1.5rem; height: 1.5rem;"></div>
+            <p class="fw-semibold text-dark small mb-1">Generating AI Feedback Summary...</p>
+            <p class="text-muted mb-0" style="font-size: 0.76rem;">
+              Evaluating client ratings, category feedback, pros &amp; growth opportunities.
+            </p>
+          </div>
+          } @else if (!aiSummaryData) {
+          <!-- On-Demand Prompt State (Only triggered when freelancer clicks the button) -->
+          <div class="ai-prompt-state text-center py-4 px-3">
+            <div class="ai-prompt-icon mx-auto mb-3">
+              <i class="bi bi-stars"></i>
+            </div>
+            <h3 class="fs-6 fw-bold text-dark mb-1">Analyze Client Feedback with AI</h3>
+            <p class="text-muted mb-3 mx-auto" style="font-size: 0.79rem; max-width: 340px; line-height: 1.5;">
+              Generate your AI performance score out of 100, category breakdown, key strengths, and a tailored next-contract tip.
+            </p>
+
+            @if (aiSummaryError) {
+            <div class="ai-error-inline mb-3">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ aiSummaryError }}
+            </div>
+            }
+
+            <app-button variant="ai" size="sm"
+              [label]="aiSummaryError ? 'Try Again with AI' : 'Generate AI Feedback Summary'"
+              [loading]="isLoadingAiSummary"
+              [disabled]="isLoadingAiSummary"
+              (clicked)="triggerAiFeedbackSummary()">
+              <i class="bi bi-stars"></i>
+            </app-button>
+          </div>
+          } @else {
+          <!-- Live AI Score Banner -->
           <div class="ai-score-banner p-3 rounded-3 mb-3">
             <div class="d-flex align-items-center justify-content-between gap-3 mb-2">
               <div>
@@ -242,50 +283,58 @@
                   AI Performance Score
                 </span>
                 <div class="d-flex align-items-baseline gap-1 mt-1">
-                  <span class="ai-big-score">{{ aiFeedbackAnalysis.overallScore }}</span>
-                  <span class="text-muted fw-semibold small">/ 100</span>
+                  <span class="ai-big-score">{{ aiSummaryData.performance_score }}</span>
+                  <span class="text-muted fw-semibold small">/ {{ aiSummaryData.out_of || 100 }}</span>
                 </div>
               </div>
 
               <div class="text-end">
-                <span class="ai-tier-pill d-inline-flex align-items-center gap-1" [ngClass]="aiFeedbackAnalysis.tierClass">
-                  <i class="bi" [ngClass]="aiFeedbackAnalysis.tierIcon"></i>
-                  <span>{{ aiFeedbackAnalysis.tierLabel }}</span>
+                <span class="ai-tier-pill d-inline-flex align-items-center gap-1"
+                  [ngClass]="getBadgeTierClass(aiSummaryData.badge_tone, aiSummaryData.performance_score)">
+                  <i class="bi" [ngClass]="getBadgeTierIcon(aiSummaryData.badge_tone, aiSummaryData.performance_score)"></i>
+                  <span>{{ aiSummaryData.performance_badge }}</span>
                 </span>
                 <span class="d-block text-muted mt-1" style="font-size: 0.72rem;">
-                  Trust Signal: <strong class="text-dark">{{ aiFeedbackAnalysis.trustSignal }}</strong>
+                  @if (aiSummaryData.trust_signal_label) {
+                    {{ aiSummaryData.trust_signal_label }}
+                  } @else {
+                    Trust Signal: <strong class="text-dark">{{ aiSummaryData.trust_signal }}</strong>
+                  }
                 </span>
               </div>
             </div>
 
             <div class="ai-score-track">
-              <div class="ai-score-fill" [style.width.%]="aiFeedbackAnalysis.overallScore"></div>
+              <div class="ai-score-fill" [style.width.%]="aiSummaryData.performance_score"></div>
             </div>
           </div>
 
           <!-- AI Narrative Summary -->
+          @if (aiSummaryData.ai_overview) {
           <div class="ai-narrative-box p-3 rounded-3 mb-3">
             <div class="d-flex align-items-center gap-2 mb-1">
               <i class="bi bi-cpu ai-accent-text" style="font-size: 0.85rem;"></i>
               <span class="fw-semibold text-dark" style="font-size: 0.78rem;">AI Overview</span>
             </div>
             <p class="text-secondary mb-0" style="font-size: 0.82rem; line-height: 1.6;">
-              {{ aiFeedbackAnalysis.summary }}
+              {{ aiSummaryData.ai_overview }}
             </p>
           </div>
+          }
 
           <!-- Category Score Breakdown -->
+          @if (aiSummaryData.category_scores.length) {
           <div class="mb-3">
             <span class="d-block text-uppercase fw-semibold text-muted mb-2" style="font-size: 0.7rem; letter-spacing: 0.5px;">
               AI Category Scores
             </span>
 
             <div class="d-flex flex-column gap-2">
-              @for (item of aiFeedbackAnalysis.categoryScores; track item.label) {
+              @for (item of aiSummaryData.category_scores; track item.key) {
               <div class="cat-score-row">
                 <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 0.78rem;">
                   <span class="fw-medium text-dark">{{ item.label }}</span>
-                  <span class="fw-bold ai-accent-text">{{ item.score }}%</span>
+                  <span class="fw-bold ai-accent-text">{{ item.score_formatted || (item.score + '%') }}</span>
                 </div>
                 <div class="mini-score-track">
                   <div class="mini-score-fill" [style.width.%]="item.score"></div>
@@ -294,25 +343,31 @@
               }
             </div>
           </div>
+          }
 
           <!-- Key AI Takeaways -->
           <div class="d-flex flex-column gap-2">
+            @if (aiSummaryData.key_strength) {
             <div class="ai-takeaway-tile p-2 px-3 rounded-3 d-flex align-items-start gap-2">
               <i class="bi bi-trophy-fill text-success mt-1 flex-shrink-0" style="font-size: 0.85rem;"></i>
               <div style="font-size: 0.78rem; line-height: 1.45;">
-                <strong class="text-dark">Key Strength:</strong>
-                <span class="text-muted ms-1">{{ aiFeedbackAnalysis.topStrength }}</span>
+                <strong class="text-dark">{{ aiSummaryData.key_strength.label || 'Key Strength' }}:</strong>
+                <span class="text-muted ms-1">{{ aiSummaryData.key_strength.text }}</span>
               </div>
             </div>
+            }
 
+            @if (aiSummaryData.next_contract_tip) {
             <div class="ai-takeaway-tile ai-growth-tile p-2 px-3 rounded-3 d-flex align-items-start gap-2">
               <i class="bi bi-lightbulb-fill text-warning mt-1 flex-shrink-0" style="font-size: 0.85rem;"></i>
               <div style="font-size: 0.78rem; line-height: 1.45;">
-                <strong class="text-dark">Next-Contract Tip:</strong>
-                <span class="text-muted ms-1">{{ aiFeedbackAnalysis.growthTip }}</span>
+                <strong class="text-dark">{{ aiSummaryData.next_contract_tip.label || 'Next-Contract Tip' }}:</strong>
+                <span class="text-muted ms-1">{{ aiSummaryData.next_contract_tip.text }}</span>
               </div>
             </div>
+            }
           </div>
+          }
         </div>
       </div>
     </div>

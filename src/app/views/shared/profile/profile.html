@@ -456,7 +456,7 @@
       @if (role === 'freelancer') {
       <div class="col-lg-4">
 
-        <!-- AI Hiring Risk Score Gauge (Freelancer Profile) -->
+        <!-- AI Hiring Risk Score Gauge (Freelancer Profile — On-Demand Trigger) -->
         <div class="glass-card ai-risk-gauge-card border-0 mb-4 p-3 p-sm-4">
           <div class="d-flex align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
             <div class="d-flex align-items-center gap-2 min-w-0">
@@ -464,25 +464,68 @@
                 <i class="bi bi-shield-check"></i>
               </div>
               <div class="min-w-0">
-                <h2 class="fs-6 fw-bold text-dark mb-0 text-truncate">AI Hiring Risk Score</h2>
-                <span class="text-muted d-block" style="font-size: 0.72rem;">Higher score means lower hiring risk</span>
+                <h2 class="fs-6 fw-bold text-dark mb-0 text-truncate">
+                  {{ trustScoreData?.title || 'AI Hiring Risk Score' }}
+                </h2>
+                <span class="text-muted d-block" style="font-size: 0.72rem;">
+                  {{ trustScoreData?.subtitle || 'Higher score means lower hiring risk' }}
+                </span>
               </div>
             </div>
-            <app-button variant="outline-ai" size="xs"
-              [label]="isRefreshingRisk ? '...' : 'Refresh'"
-              [loading]="isRefreshingRisk"
-              [disabled]="isRefreshingRisk"
-              (clicked)="refreshHiringRisk()">
-              @if (!isRefreshingRisk) {
+            <app-button [variant]="trustScoreData ? 'outline-ai' : 'ai'" size="xs"
+              [label]="(isRefreshingRisk || isLoadingTrustScore) ? 'Scoring...' : (trustScoreData ? 'Refresh' : 'Check Score')"
+              [loading]="isRefreshingRisk || isLoadingTrustScore"
+              [disabled]="isRefreshingRisk || isLoadingTrustScore"
+              (clicked)="triggerTrustScore()">
+              @if (isRefreshingRisk || isLoadingTrustScore) {
+              <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+              } @else if (trustScoreData) {
               <i class="bi bi-arrow-clockwise"></i>
+              } @else {
+              <i class="bi bi-stars"></i>
               }
             </app-button>
           </div>
 
-          <!-- Semi-Circular SVG Score Gauge (Red -> Amber -> Green) -->
+          <!-- Loading State -->
+          @if (isLoadingTrustScore && !trustScoreData) {
+          <div class="trust-loading-box text-center py-4 px-3">
+            <div class="spinner-border text-primary mb-2" role="status" style="width: 1.5rem; height: 1.5rem;"></div>
+            <p class="fw-semibold text-dark small mb-1">Computing AI Trust Score...</p>
+            <p class="text-muted mb-0" style="font-size: 0.75rem;">
+              Evaluating completed contracts, client feedback, and profile signals.
+            </p>
+          </div>
+          } @else if (!trustScoreData || !liveTrustGauge) {
+          <!-- On-Demand Prompt State (Only triggered when user clicks the button) -->
+          <div class="trust-prompt-box text-center py-4 px-3">
+            <div class="trust-prompt-icon mx-auto mb-3">
+              <i class="bi bi-shield-check"></i>
+            </div>
+            <h3 class="fs-6 fw-bold text-dark mb-1">AI Trust &amp; Hiring Risk Score</h3>
+            <p class="text-muted mb-3 mx-auto" style="font-size: 0.78rem; max-width: 300px; line-height: 1.5;">
+              Run AI verification across delivery history, client feedback ratings, and profile signals to view your live trust score out of 100.
+            </p>
+
+            @if (trustScoreError) {
+            <div class="trust-error-inline mb-3">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ trustScoreError }}
+            </div>
+            }
+
+            <app-button variant="ai" size="sm"
+              [label]="trustScoreError ? 'Try Again with AI' : 'Compute AI Trust Score'"
+              [loading]="isLoadingTrustScore"
+              [disabled]="isLoadingTrustScore"
+              (clicked)="triggerTrustScore()">
+              <i class="bi bi-stars"></i>
+            </app-button>
+          </div>
+          } @else {
+          <!-- Live Semi-Circular SVG Score Gauge (Red -> Amber -> Green) -->
           <div class="text-center mb-3">
             <svg viewBox="0 0 220 128" class="risk-gauge-svg mx-auto d-block" role="img"
-              [attr.aria-label]="'Hiring Risk Score ' + aiHiringRiskGauge.score + ' out of 100 - ' + aiHiringRiskGauge.level">
+              [attr.aria-label]="'Hiring Risk Score ' + liveTrustGauge.score + ' out of ' + liveTrustGauge.outOf + ' - ' + trustScoreData.badge_label">
               <defs>
                 <linearGradient id="riskZoneGradient" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stop-color="#dc2626" />
@@ -500,63 +543,113 @@
               <!-- Active Score Arc (Red -> Amber -> Green) -->
               <path d="M 28 108 A 82 82 0 0 1 192 108" fill="none" stroke="url(#riskZoneGradient)"
                 stroke-width="15" stroke-linecap="round"
-                [attr.stroke-dasharray]="aiHiringRiskGauge.arcLength"
-                [attr.stroke-dashoffset]="aiHiringRiskGauge.dashOffset"
+                [attr.stroke-dasharray]="liveTrustGauge.arcLength"
+                [attr.stroke-dashoffset]="liveTrustGauge.dashOffset"
                 class="risk-gauge-arc" />
               <!-- Marker Dot on Arc -->
-              <circle [attr.cx]="aiHiringRiskGauge.dotX" [attr.cy]="aiHiringRiskGauge.dotY" r="7.5"
-                fill="#ffffff" [attr.stroke]="aiHiringRiskGauge.color" stroke-width="3.5" />
+              <circle [attr.cx]="liveTrustGauge.dotX" [attr.cy]="liveTrustGauge.dotY" r="7.5"
+                fill="#ffffff" [attr.stroke]="liveTrustGauge.colorHex" stroke-width="3.5" />
               <!-- Center Score Readout -->
               <text x="110" y="90" text-anchor="middle" class="risk-gauge-value"
-                [attr.fill]="aiHiringRiskGauge.color">{{ aiHiringRiskGauge.score }}</text>
-              <text x="110" y="108" text-anchor="middle" class="risk-gauge-sub" fill="#64748b">OUT OF 100</text>
+                [attr.fill]="liveTrustGauge.colorHex">{{ liveTrustGauge.score }}</text>
+              <text x="110" y="108" text-anchor="middle" class="risk-gauge-sub" fill="#64748b">
+                OUT OF {{ liveTrustGauge.outOf }}
+              </text>
             </svg>
 
             <div class="d-flex justify-content-between px-2 text-muted mb-2" style="font-size: 0.69rem;">
               <span class="text-danger fw-semibold">&lt;55 High</span>
-              <span class="text-warning-dark fw-semibold">55–85 Med</span>
+              <span class="text-warning-dark fw-semibold">55–84 Med</span>
               <span class="text-success fw-semibold">85–100 Low</span>
             </div>
 
-            <span class="risk-level-pill" [ngClass]="aiHiringRiskGauge.badgeClass">
-              <i class="bi bi-stars"></i> {{ aiHiringRiskGauge.level }}
+            <span class="risk-level-pill" [ngClass]="liveTrustGauge.badgeClass">
+              <i class="bi bi-stars"></i> {{ trustScoreData.badge_label }}
             </span>
 
             <!-- Score Color Legend / Index -->
+            @if (trustScoreData.risk_bands.length) {
             <div class="risk-legend-strip d-flex flex-wrap justify-content-center align-items-center gap-2 mt-3 px-2 py-2 rounded-3">
+              @for (band of trustScoreData.risk_bands; track band.range) {
               <span class="d-inline-flex align-items-center gap-1" style="font-size: 0.69rem;">
-                <span class="risk-dot" style="background: #dc2626;"></span>
-                <strong class="text-dark">0–54</strong> <span class="text-muted">High Risk</span>
+                <span class="risk-dot" [style.background]="resolveRiskColorHex(band.color)"></span>
+                <strong class="text-dark">{{ band.range }}</strong> <span class="text-muted">{{ band.label }}</span>
               </span>
-              <span class="d-inline-flex align-items-center gap-1" style="font-size: 0.69rem;">
-                <span class="risk-dot" style="background: #f59e0b;"></span>
-                <strong class="text-dark">55–84</strong> <span class="text-muted">Medium Risk</span>
-              </span>
-              <span class="d-inline-flex align-items-center gap-1" style="font-size: 0.69rem;">
-                <span class="risk-dot" style="background: #16a34a;"></span>
-                <strong class="text-dark">85–100</strong> <span class="text-muted">Low Risk</span>
-              </span>
-            </div>
-          </div>
-
-          <!-- Risk Breakdown Signals -->
-          <div class="d-flex flex-column gap-2 mb-3">
-            @for (factor of aiHiringRiskGauge.factors; track factor.label) {
-            <div class="d-flex justify-content-between align-items-center gap-2 px-2 py-2 rounded-3 bg-light">
-              <span class="text-muted fw-medium" style="font-size: 0.74rem;">{{ factor.label }}</span>
-              <span class="fw-semibold text-end" [ngClass]="factor.statusClass" style="font-size: 0.74rem;">{{ factor.value }}</span>
+              }
             </div>
             }
           </div>
 
+          <!-- Risk Breakdown Signals -->
+          @if (liveTrustGauge.signals.length) {
+          <div class="d-flex flex-column gap-2 mb-3">
+            @for (signal of liveTrustGauge.signals; track signal.label) {
+            <div class="d-flex justify-content-between align-items-center gap-2 px-2 py-2 rounded-3 bg-light">
+              <span class="text-muted fw-medium" style="font-size: 0.74rem;">{{ signal.label }}</span>
+              <span class="fw-semibold text-end" [ngClass]="signal.statusClass" style="font-size: 0.74rem;">{{ signal.value }}</span>
+            </div>
+            }
+          </div>
+          }
+
+          <!-- Feedback & Category Scores Breakdown -->
+          @if (liveTrustGauge.categoryScores.length) {
+          <div class="trust-categories-box p-2 px-3 rounded-3 mb-3">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span class="text-uppercase fw-bold text-muted" style="font-size: 0.66rem; letter-spacing: 0.04em;">
+                Category Breakdown
+              </span>
+              @if (trustScoreData.average_overall_rating !== null && trustScoreData.average_overall_rating !== undefined) {
+              <span class="fw-semibold text-dark" style="font-size: 0.72rem;">
+                <i class="bi bi-star-fill text-warning me-1"></i>{{ trustScoreData.average_overall_rating | number:'1.1-1' }} / 5
+              </span>
+              }
+            </div>
+            <div class="d-flex flex-column gap-2">
+              @for (cat of liveTrustGauge.categoryScores; track cat.label) {
+              <div>
+                <div class="d-flex justify-content-between" style="font-size: 0.71rem;">
+                  <span class="text-muted">{{ cat.label }}</span>
+                  <strong class="text-dark">{{ cat.score }}%</strong>
+                </div>
+                <div class="trust-cat-track mt-1">
+                  <div class="trust-cat-fill" [style.width.%]="cat.score"></div>
+                </div>
+              </div>
+              }
+            </div>
+          </div>
+          }
+
+          <!-- Strengths & Watchouts -->
+          @if (trustScoreData.strengths.length || trustScoreData.watchouts.length) {
+          <div class="d-flex flex-column gap-2 mb-3">
+            @for (item of trustScoreData.strengths; track item) {
+            <div class="trust-bullet trust-bullet-positive d-flex align-items-start gap-2">
+              <i class="bi bi-check-circle-fill text-success flex-shrink-0 mt-1"></i>
+              <span>{{ item }}</span>
+            </div>
+            }
+            @for (item of trustScoreData.watchouts; track item) {
+            <div class="trust-bullet trust-bullet-warning d-flex align-items-start gap-2">
+              <i class="bi bi-exclamation-circle-fill text-warning flex-shrink-0 mt-1"></i>
+              <span>{{ item }}</span>
+            </div>
+            }
+          </div>
+          }
+
           <!-- AI Risk Insight Note -->
+          @if (trustScoreData.ai_summary) {
           <div class="ai-risk-note p-2 p-sm-3 rounded-3" style="font-size: 0.76rem; line-height: 1.5;">
             <i class="bi bi-stars text-primary me-1"></i>
-            <span class="text-secondary">{{ aiHiringRiskGauge.summary }}</span>
+            <span class="text-secondary">{{ trustScoreData.ai_summary }}</span>
           </div>
+          }
+          }
         </div>
 
-        <!-- AI Finance Metrics & Summary (Matches Freelancer Finance Overview) -->
+        <!-- AI Finance Metrics & Summary (On-Demand Trigger — Reuses Freelancer Financial Report Agent) -->
         @if (!isPublicView) {
         <div class="glass-card ai-risk-gauge-card border-0 mb-4 p-3 p-sm-4">
           <div class="d-flex align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
@@ -566,53 +659,94 @@
               </div>
               <div class="min-w-0">
                 <h2 class="fs-6 fw-bold text-dark mb-0 text-truncate">AI Finance Metrics</h2>
-                <span class="text-muted d-block" style="font-size: 0.72rem;">Earnings target &amp; finance score</span>
+                <span class="text-muted d-block" style="font-size: 0.72rem;">
+                  {{ aiFinanceReport?.subtitle || 'Earnings target & finance score' }}
+                </span>
               </div>
             </div>
-            <app-button variant="outline-ai" size="xs"
-              [label]="isRefreshingFinanceAi ? '...' : 'Refresh'"
-              [loading]="isRefreshingFinanceAi"
-              [disabled]="isRefreshingFinanceAi"
-              (clicked)="refreshFinanceAi()">
-              @if (!isRefreshingFinanceAi) {
+            <app-button [variant]="aiFinanceReport ? 'outline-ai' : 'ai'" size="xs"
+              [label]="(isRefreshingFinanceAi || isLoadingFinanceAi) ? 'Analyzing...' : (aiFinanceReport ? 'Refresh' : 'Get Metrics')"
+              [loading]="isRefreshingFinanceAi || isLoadingFinanceAi"
+              [disabled]="isRefreshingFinanceAi || isLoadingFinanceAi"
+              (clicked)="triggerFinanceAi()">
+              @if (isRefreshingFinanceAi || isLoadingFinanceAi) {
+              <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+              } @else if (aiFinanceReport) {
               <i class="bi bi-arrow-clockwise"></i>
+              } @else {
+              <i class="bi bi-stars"></i>
               }
             </app-button>
           </div>
 
+          <!-- Loading State -->
+          @if (isLoadingFinanceAi && !aiFinanceReport) {
+          <div class="trust-loading-box text-center py-4 px-3">
+            <div class="spinner-border text-primary mb-2" role="status" style="width: 1.5rem; height: 1.5rem;"></div>
+            <p class="fw-semibold text-dark small mb-1">Generating AI Finance Metrics...</p>
+            <p class="text-muted mb-0" style="font-size: 0.75rem;">
+              Analyzing your net earnings, fees, milestone target &amp; next contract plan.
+            </p>
+          </div>
+          } @else if (!aiFinanceReport) {
+          <!-- On-Demand Prompt State (Only triggered when user clicks the button) -->
+          <div class="trust-prompt-box text-center py-4 px-3">
+            <div class="trust-prompt-icon mx-auto mb-3">
+              <i class="bi bi-graph-up-arrow"></i>
+            </div>
+            <h3 class="fs-6 fw-bold text-dark mb-1">AI Earnings Target &amp; Finance Score</h3>
+            <p class="text-muted mb-3 mx-auto" style="font-size: 0.78rem; max-width: 300px; line-height: 1.5;">
+              Analyze your net earnings after fees, milestone progress percentage, and recommended next contract size with AI.
+            </p>
+
+            @if (financeAiError) {
+            <div class="trust-error-inline mb-3">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ financeAiError }}
+            </div>
+            }
+
+            <app-button variant="ai" size="sm"
+              [label]="financeAiError ? 'Try Again with AI' : 'Generate AI Finance Metrics'"
+              [loading]="isLoadingFinanceAi"
+              [disabled]="isLoadingFinanceAi"
+              (clicked)="triggerFinanceAi()">
+              <i class="bi bi-stars"></i>
+            </app-button>
+          </div>
+          } @else {
           <!-- Progress & Finance Score -->
           <div class="mb-3">
             <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
               <span class="text-uppercase fw-semibold text-muted" style="font-size: 0.68rem; letter-spacing: 0.04em;">
-                {{ aiFinanceMetrics.tierName }} Target
+                {{ aiFinanceReport.progress.current_target_label }}
               </span>
-              <span class="risk-level-pill" [ngClass]="aiFinanceMetrics.scoreTierClass">
-                <i class="bi bi-lightning-charge-fill"></i> {{ aiFinanceMetrics.scoreTierLabel }}
+              <span class="risk-level-pill" [ngClass]="getFinanceScoreTierClass(aiFinanceReport.progress.progress_percent)">
+                <i class="bi bi-lightning-charge-fill"></i> {{ aiFinanceReport.progress.stage_badge }}
               </span>
             </div>
 
             <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
               <div class="d-flex align-items-baseline gap-1 flex-wrap">
-                <span class="fw-bold text-dark fs-5">{{ aiFinanceMetrics.netEarned | currency:'INR':'symbol':'1.0-0' }}</span>
-                <span class="text-muted" style="font-size: 0.75rem;">of <strong class="text-dark">{{ aiFinanceMetrics.currentTarget | currency:'INR':'symbol':'1.0-0' }}</strong></span>
+                <span class="fw-bold text-dark fs-5">{{ aiFinanceReport.progress.net_earned_formatted }}</span>
+                <span class="text-muted" style="font-size: 0.75rem;">of <strong class="text-dark">{{ aiFinanceReport.progress.target_amount_formatted }}</strong></span>
               </div>
               <div class="d-flex align-items-baseline gap-1">
-                <span class="ai-fin-score">{{ aiFinanceMetrics.financeScore }}%</span>
+                <span class="ai-fin-score">{{ aiFinanceReport.progress.progress_percent | number:'1.0-0' }}%</span>
                 <span class="text-muted fw-semibold" style="font-size: 0.74rem;">/ 100%</span>
               </div>
             </div>
 
             <div class="ai-fin-track mb-1">
-              <div class="ai-fin-fill" [style.width.%]="aiFinanceMetrics.financeScore"></div>
+              <div class="ai-fin-fill" [style.width.%]="aiFinanceReport.progress.progress_percent"></div>
             </div>
 
             <div class="d-flex justify-content-between text-muted" style="font-size: 0.7rem;">
-              <span class="fw-semibold">{{ aiFinanceMetrics.rangeStart | currency:'INR':'symbol':'1.0-0' }}</span>
-              <span class="fw-semibold text-dark">{{ aiFinanceMetrics.currentTarget | currency:'INR':'symbol':'1.0-0' }}</span>
+              <span class="fw-semibold">₹0</span>
+              <span class="fw-semibold text-dark">{{ aiFinanceReport.progress.target_amount_formatted }}</span>
             </div>
             <div class="text-muted mt-1" style="font-size: 0.71rem;">
-              <strong class="text-dark">{{ aiFinanceMetrics.remainingToTarget | currency:'INR':'symbol':'1.0-0' }}</strong> remaining · Next:
-              <strong style="color: #4a3aff;">{{ aiFinanceMetrics.nextTarget | currency:'INR':'symbol':'1.0-0' }}</strong>
+              <strong class="text-dark">{{ aiFinanceReport.progress.remaining_amount_formatted }}</strong> remaining &middot; Next:
+              <strong style="color: #4a3aff;">{{ aiFinanceReport.progress.next_target_formatted }}</strong>
             </div>
           </div>
 
@@ -621,43 +755,46 @@
             <div class="col-6">
               <div class="border rounded-3 p-2 bg-light bg-opacity-75 h-100">
                 <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 0.64rem;">Gross Earned</span>
-                <span class="d-block fw-bold text-dark" style="font-size: 0.9rem;">{{ aiFinanceMetrics.grossEarned | currency:'INR':'symbol':'1.0-0' }}</span>
-                <span class="text-muted" style="font-size: 0.66rem;">Fees: -{{ aiFinanceMetrics.fees | currency:'INR':'symbol':'1.0-0' }}</span>
+                <span class="d-block fw-bold text-dark" style="font-size: 0.9rem;">{{ aiFinanceReport.metrics.gross_earned_formatted }}</span>
+                <span class="text-muted" style="font-size: 0.66rem;">{{ aiFinanceReport.metrics.gross_earned_subtitle }}</span>
               </div>
             </div>
             <div class="col-6">
               <div class="border rounded-3 p-2 bg-light bg-opacity-75 h-100">
                 <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 0.64rem;">Net After Fees</span>
-                <span class="d-block fw-bold text-success" style="font-size: 0.9rem;">{{ aiFinanceMetrics.netEarned | currency:'INR':'symbol':'1.0-0' }}</span>
-                <span class="text-muted" style="font-size: 0.66rem;">{{ aiFinanceMetrics.retentionPercent }}% take-home</span>
+                <span class="d-block fw-bold text-success" style="font-size: 0.9rem;">{{ aiFinanceReport.metrics.net_after_fees_formatted }}</span>
+                <span class="text-muted" style="font-size: 0.66rem;">{{ aiFinanceReport.metrics.net_after_fees_subtitle }}</span>
               </div>
             </div>
             <div class="col-6">
               <div class="border rounded-3 p-2 bg-light bg-opacity-75 h-100">
                 <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 0.64rem;">To Hit Target</span>
-                <span class="d-block fw-bold" style="font-size: 0.9rem; color: #4a3aff;">{{ aiFinanceMetrics.remainingToTarget | currency:'INR':'symbol':'1.0-0' }}</span>
-                <span class="text-muted" style="font-size: 0.66rem;">Target: {{ aiFinanceMetrics.currentTarget | currency:'INR':'symbol':'1.0-0' }}</span>
+                <span class="d-block fw-bold" style="font-size: 0.9rem; color: #4a3aff;">{{ aiFinanceReport.metrics.to_hit_target_formatted }}</span>
+                <span class="text-muted" style="font-size: 0.66rem;">{{ aiFinanceReport.metrics.to_hit_target_subtitle }}</span>
               </div>
             </div>
             <div class="col-6">
               <div class="border rounded-3 p-2 bg-light bg-opacity-75 h-100">
                 <span class="d-block text-muted text-uppercase fw-semibold" style="font-size: 0.64rem;">Recommended Next</span>
-                <span class="d-block fw-bold text-primary" style="font-size: 0.9rem;">{{ aiFinanceMetrics.recommendedNextContract | currency:'INR':'symbol':'1.0-0' }}+</span>
-                <span class="text-muted" style="font-size: 0.66rem;">~{{ aiFinanceMetrics.estimatedContractsNeeded }} contract(s)</span>
+                <span class="d-block fw-bold text-primary" style="font-size: 0.9rem;">{{ aiFinanceReport.metrics.recommended_next_formatted }}</span>
+                <span class="text-muted" style="font-size: 0.66rem;">{{ aiFinanceReport.metrics.recommended_next_subtitle }}</span>
               </div>
             </div>
           </div>
 
           <!-- AI Finance Summary Note -->
+          @if (aiFinanceReport.growth_recommendation) {
           <div class="ai-fin-summary p-2 p-sm-3 rounded-3" style="font-size: 0.76rem; line-height: 1.5;">
             <div class="d-flex align-items-start gap-2">
               <i class="bi bi-trophy-fill text-warning mt-1 flex-shrink-0"></i>
               <div>
-                <strong class="text-dark d-block mb-1">AI Finance Summary</strong>
-                <span class="text-secondary">{{ aiFinanceMetrics.summary }}</span>
+                <strong class="text-dark d-block mb-1">{{ aiFinanceReport.growth_recommendation.headline || 'AI Finance Summary' }}</strong>
+                <span class="text-secondary">{{ aiFinanceReport.growth_recommendation.summary }}</span>
               </div>
             </div>
           </div>
+          }
+          }
         </div>
         }
 

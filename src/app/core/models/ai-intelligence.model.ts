@@ -404,3 +404,112 @@ export interface FreelancerFinancialReportData {
   ai_generated: boolean;
   model: string;
 }
+
+// =========================================================
+// TRUST SCORE AGENT (FREELANCER PROFILE)
+// =========================================================
+
+export interface TrustScoreRequest {
+  freelancer_id: string;
+  contract_ids?: string[];
+}
+
+export interface TrustScoreRiskBand {
+  range: string;
+  label: string;
+  color: string;
+}
+
+export interface TrustScoreSignal {
+  label: string;
+  value: string;
+  status: 'positive' | 'warning' | 'negative' | 'neutral' | string;
+}
+
+export interface TrustScoreSignals {
+  delivery_track_record: TrustScoreSignal;
+  profile_and_verification: TrustScoreSignal;
+  ai_hiring_confidence: TrustScoreSignal;
+}
+
+export interface TrustScoreCategoryScores {
+  quality_of_work: number;
+  requirements_and_deliverables: number;
+  communication: number;
+  timeliness: number;
+  behavior_and_professionalism: number;
+}
+
+export interface TrustScoreResponseData {
+  app_code: string;
+  agent: string;
+  title: string;
+  subtitle: string;
+  freelancer_id: string;
+  freelancer_name: string;
+  trust_score: number;
+  out_of: number;
+  risk_level: string;
+  badge_label: string;
+  confidence_label: string;
+  score_bucket: string;
+  color: 'green' | 'amber' | 'red' | string;
+  risk_bands: TrustScoreRiskBand[];
+  signals: TrustScoreSignals;
+  category_scores?: TrustScoreCategoryScores;
+  contracts_evaluated: number;
+  feedbacks_analyzed: number;
+  average_overall_rating: number | null;
+  strengths: string[];
+  watchouts: string[];
+  ai_summary: string;
+  ai_generated: boolean;
+  model: string;
+}
+
+// =========================================================
+// FEEDBACK SUMMARY AGENT (FREELANCER)
+// =========================================================
+
+export interface FeedbackSummaryCategoryScore {
+  key: string;
+  label: string;
+  source_field: string;
+  score: number;
+  score_formatted: string;
+  raw_feedback: string;
+}
+
+export interface FeedbackSummaryTakeaway {
+  label: string;
+  text: string;
+  tone: 'positive' | 'warning' | 'negative' | 'info' | string;
+}
+
+export interface FeedbackSummaryResponseData {
+  app_code: string;
+  agent: string;
+  title: string;
+  subtitle: string;
+  contract_id: string;
+  feedback_id: string;
+  client_name: string;
+  freelancer_name: string;
+  overall_rating: number;
+  performance_score: number;
+  out_of: number;
+  performance_badge: string;
+  badge_tone: 'positive' | 'warning' | 'negative' | string;
+  trust_signal: string;
+  trust_signal_label: string;
+  ai_overview: string;
+  category_scores: FeedbackSummaryCategoryScore[];
+  pros_count: number;
+  cons_count: number;
+  pros: string[];
+  cons: string[];
+  key_strength: FeedbackSummaryTakeaway;
+  next_contract_tip: FeedbackSummaryTakeaway;
+  ai_generated: boolean;
+  model: string;
+}
