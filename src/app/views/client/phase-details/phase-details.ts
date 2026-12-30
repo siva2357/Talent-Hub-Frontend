@@ -30,6 +30,7 @@ export class PhaseDetails implements OnInit {
   // Review form
   clientFeedback: string = '';
   isReviewing: boolean = false;
+  isGeneratingSummary: boolean = false;
 
   constructor(
     private route: ActivatedRoute,
@@ -112,6 +113,56 @@ export class PhaseDetails implements OnInit {
       'completed': 100
     };
     return statusMap[this.phase.status?.toLowerCase()] || 0;
+  }
+
+  get aiPhaseSummary(): string {
+    if (!this.phase) {
+      return 'AI summary will highlight key phase deliverables, acceptance checks, and submission readiness once loaded.';
+    }
+    const name = this.phase.name || 'This phase';
+    const status = (this.phase.status || 'pending').replace(/-/g, ' ');
+    const delCount = this.phase.deliverables?.length || 0;
+    const criteriaCount = this.phase.acceptanceCriteria?.length || 0;
+    const revCount = this.phase.revisions?.length || 0;
+
+    return `${name} is currently "${status}" (${this.phaseProgress}% complete) with ${delCount} defined deliverable(s), ${criteriaCount} acceptance criteria item(s), and ${revCount} submission revision(s) recorded so far.`;
+  }
+
+  get aiPhaseHighlights(): { icon: string; title: string; detail: string }[] {
+    const delCount = this.phase?.deliverables?.length || 0;
+    const criteriaCount = this.phase?.acceptanceCriteria?.length || 0;
+    const budget = this.phase?.amount || 0;
+    const hasSubmission = !!this.latestRevision;
+
+    return [
+      {
+        icon: 'bi-check2-circle text-success',
+        title: 'Scope & Deliverables',
+        detail: delCount > 0
+          ? `${delCount} deliverable(s) and ${criteriaCount} acceptance check(s) defined for sign-off.`
+          : 'No formal deliverable checklist items added yet.'
+      },
+      {
+        icon: 'bi-cloud-check text-primary',
+        title: 'Submission Readiness',
+        detail: hasSubmission
+          ? `Latest submission received with ${this.latestRevision?.attachments?.length || 0} attachment(s) ready to verify.`
+          : 'Waiting on freelancer submission and supporting deliverables.'
+      },
+      {
+        icon: 'bi-wallet2 ai-accent-icon',
+        title: 'Budget & Release',
+        detail: `₹${budget.toLocaleString('en-IN')} allocated — ₹${this.amountReleased.toLocaleString('en-IN')} released, ₹${this.remainingAmount.toLocaleString('en-IN')} remaining.`
+      }
+    ];
+  }
+
+  refreshPhaseAiSummary(): void {
+    this.isGeneratingSummary = true;
+    // Static UI preview — ready to wire to Gen AI phase summary endpoint
+    setTimeout(() => {
+      this.isGeneratingSummary = false;
+    }, 550);
   }
 
   onReviewPhase(action: 'approve' | 'request-changes') {

@@ -1,7 +1,10 @@
-import { Component, OnInit, TemplateRef, ViewChild, AfterViewInit } from '@angular/core';
+import { Component, OnInit, OnDestroy, TemplateRef, ViewChild, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { TransactionService } from '../../../core/services/transaction.service';
+import { AiIntelligenceService } from '../../../core/services/ai-intelligence.service';
+import { ToastService } from '../../../core/services/ui/toast.service';
+import { FinancialAdvisorResponseData } from '../../../core/models/ai-intelligence.model';
 import { Router } from '@angular/router';
 import { Chart, registerables } from 'chart.js';
 import { StatCard, StatCardData } from '../../../library/shared/components/stat-card/stat-card';
@@ -15,11 +18,11 @@ Chart.register(...registerables);
 @Component({
   selector: 'app-financial-summary',
   standalone: true,
-  imports: [CommonModule, StatCard, Table, Badge, Dropdown],
+  imports: [CommonModule, StatCard, Table, Badge, Button, Dropdown],
   templateUrl: './financial-summary.html',
   styleUrl: './financial-summary.css'
 })
-export class FinancialSummary implements OnInit, AfterViewInit {
+export class FinancialSummary implements OnInit, AfterViewInit, OnDestroy {
   stats: any = {
     totalSpent: 0,
     escrowBalance: 0,
@@ -30,6 +33,13 @@ export class FinancialSummary implements OnInit, AfterViewInit {
   contracts: any[] = [];
   invoices: any[] = [];
   loading: boolean = true;
+
+  // Live AI Financial Advisor state
+  aiAdvice: FinancialAdvisorResponseData | null = null;
+  isLoadingAiAdvice: boolean = false;
+  isRefreshingAiSummary: boolean = false;
+  aiAdviceError: string | null = null;
+  private aiAdviceSub: Subscription | null = null;
 
   statCards: StatCardData[] = [];
   columns: TableColumn[] = [];
@@ -46,14 +56,178 @@ export class FinancialSummary implements OnInit, AfterViewInit {
 
   constructor(
     private transactionService: TransactionService,
+    private aiIntelligenceService: AiIntelligenceService,
+    private toastService: ToastService,
     private router: Router
   ) { }
+
+  ngOnDestroy(): void {
+    this.aiAdviceSub?.unsubscribe();
+  }
 
   get totalDistributionAmount(): number {
     return (Number(this.stats.totalSpent) || 0) +
            (Number(this.stats.escrowBalance) || 0) +
            (Number(this.stats.platformFees) || 0) +
            (Number(this.stats.pendingPayments) || 0);
+  }
+
+  get aiFinanceInsights(): {
+    contractCount: number;
+    totalOutflow: number;
+    avgContractBudget: number;
+    suggestedNextInvest: number;
+    escrowAvailable: number;
+    pendingToFund: number;
+    feeRatePercent: number;
+    recommendations: { icon: string; title: string; text: string }[];
+    spendingTip: string;
+  } {
+    const totalSpent = Number(this.stats.totalSpent) || 0;
+    const escrowAvailable = Number(this.stats.escrowBalance) || 0;
+    const platformFees = Number(this.stats.platformFees) || 0;
+    const pendingToFund = Number(this.stats.pendingPayments) || 0;
+
+    const totalOutflow = totalSpent + platformFees;
+    const contractCount = Math.max(this.invoices.length, totalSpent > 0 ? 1 : 0);
+    const feeRatePercent = totalSpent > 0 ? Math.round((platformFees / totalSpent) * 1000) / 10 : 10;
+    const avgContractBudget = contractCount > 0 ? totalSpent / contractCount : 0;
+    const suggestedNextInvest = avgContractBudget > 0
+      ? Math.round((avgContractBudget + Math.max(10000, avgContractBudget * 0.33)) / 5000) * 5000
+      : 0;
+
+    const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+    const fmtExact = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    const recommendations = [
+      {
+        icon: 'bi-shield-check text-success',
+        title: 'Feedback-Driven Trust & Scaling',
+        text: avgContractBudget > 0
+          ? `If you are highly satisfied with your freelancer's submitted feedback on this ${fmt(avgContractBudget)} contract, you can confidently invest at least ${fmt(suggestedNextInvest)} on your next contract.`
+          : 'Once you complete a contract and submit freelancer feedback, AI will recommend how much you can safely invest in future projects.'
+      },
+      {
+        icon: 'bi-diagram-3-fill text-primary',
+        title: 'Structure Future Contracts',
+        text: `Split higher-value projects into 3 milestone phases (30% Setup, 40% Core Delivery, 30% QA) and include a ${feeRatePercent}% platform fee buffer.`
+      }
+    ];
+
+    let spendingTip = 'Complete and review your first contract to unlock feedback-based AI investment recommendations.';
+    if (pendingToFund > 0) {
+      spendingTip = `Fund your ${fmtExact(pendingToFund)} pending commitment first. For high-trust freelancers (based on your feedback), you can scale next contracts up to ${fmt(suggestedNextInvest)}+.`;
+    } else if (avgContractBudget > 0) {
+      spendingTip = `With ₹0.00 pending dues and a ${fmt(avgContractBudget)} current contract benchmark, strong freelancer feedback supports investing at least ${fmt(suggestedNextInvest)} in your next contract.`;
+    }
+
+    return {
+      contractCount,
+      totalOutflow,
+      avgContractBudget,
+      suggestedNextInvest,
+      escrowAvailable,
+      pendingToFund,
+      feeRatePercent,
+      recommendations,
+      spendingTip
+    };
+  }
+
+  get aiFinancialSummary(): string {
+    const totalSpent = Number(this.stats.totalSpent) || 0;
+    const fees = Number(this.stats.platformFees) || 0;
+    const insights = this.aiFinanceInsights;
+
+    if (this.totalDistributionAmount === 0) {
+      return 'No historical contract spend yet. Once you fund a contract and submit freelancer feedback, AI will show how much you can confidently invest in future contracts.';
+    }
+
+    const fmtExact = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+    return `You have spent ${fmtExact(totalSpent)} across ${insights.contractCount} contract(s) (+ ${fmtExact(fees)} platform fees). Based on your freelancer satisfaction & feedback, AI suggests you can confidently invest at least ${fmt(insights.suggestedNextInvest)} in your next contract.`;
+  }
+
+  triggerAiFinancialAdvice(): void {
+    this.loadAiFinancialAdvice(!!this.aiAdvice);
+  }
+
+  refreshAiFinancialSummary(): void {
+    this.loadAiFinancialAdvice(true);
+  }
+
+  loadAiFinancialAdvice(isRefresh: boolean = false): void {
+    this.aiAdviceSub?.unsubscribe();
+    this.aiAdviceError = null;
+
+    if (isRefresh) {
+      this.isRefreshingAiSummary = true;
+    } else {
+      this.isLoadingAiAdvice = true;
+    }
+
+    this.aiAdviceSub = this.aiIntelligenceService
+      .getClientFinancialAdvice('client', 'INR')
+      .subscribe({
+        next: (response) => {
+          this.isLoadingAiAdvice = false;
+          this.isRefreshingAiSummary = false;
+          if (response?.success && response?.data) {
+            this.aiAdvice = response.data;
+            this.toastService.show(
+              response.message || 'AI Financial Advisor generated.',
+              'success'
+            );
+          }
+        },
+        error: (err) => {
+          this.isLoadingAiAdvice = false;
+          this.isRefreshingAiSummary = false;
+          const serviceErr = this.aiIntelligenceService.extractError(err);
+          this.aiAdviceError = serviceErr.message;
+          this.toastService.show(serviceErr.message, 'error');
+        }
+      });
+  }
+
+  getInsightIconClass(icon?: string, severity?: string): string {
+    const colorMap: Record<string, string> = {
+      positive: 'text-success',
+      warning: 'text-warning',
+      negative: 'text-danger',
+      info: 'text-primary',
+      neutral: 'text-secondary'
+    };
+    const colorClass = colorMap[(severity || '').toLowerCase()] || 'text-primary';
+
+    const rawIcon = (icon || '').trim().toLowerCase();
+    if (rawIcon.startsWith('bi-')) {
+      return `${rawIcon} ${colorClass}`;
+    }
+
+    const iconMap: Record<string, string> = {
+      shield: 'bi-shield-check',
+      'shield-check': 'bi-shield-check',
+      diagram: 'bi-diagram-3-fill',
+      milestone: 'bi-diagram-3-fill',
+      warning: 'bi-exclamation-triangle-fill',
+      alert: 'bi-exclamation-circle-fill',
+      chart: 'bi-graph-up-arrow',
+      trending: 'bi-graph-up-arrow',
+      growth: 'bi-graph-up-arrow',
+      wallet: 'bi-wallet2',
+      money: 'bi-cash-stack',
+      clock: 'bi-clock-history',
+      calendar: 'bi-calendar-check',
+      check: 'bi-check-circle-fill',
+      lightbulb: 'bi-lightbulb-fill',
+      tip: 'bi-lightbulb-fill',
+      stars: 'bi-stars',
+      sparkles: 'bi-stars'
+    };
+
+    const resolvedIcon = iconMap[rawIcon] || 'bi-stars';
+    return `${resolvedIcon} ${colorClass}`;
   }
 
   ngOnInit(): void {

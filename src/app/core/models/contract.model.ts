@@ -48,6 +48,11 @@ export interface Contract {
   matchPercentage?: number;
   matchCategory?: string;
   matchReasoning?: string;
+  matchRank?: number;
+  shortlistChancePercent?: number;
+  shortlistTier?: string;
+  matchedSkills?: string[];
+  missingSkills?: string[];
 
   // Metadata
   createdAt?: string;

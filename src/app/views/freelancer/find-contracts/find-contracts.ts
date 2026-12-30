@@ -1,9 +1,14 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { ContractService } from '../../../core/services/contract.service';
-
 import { ProfileService } from '../../../core/services/profile.service';
+import { AiIntelligenceService } from '../../../core/services/ai-intelligence.service';
+import { ToastService } from '../../../core/services/ui/toast.service';
+import {
+  ContractMatchItem,
+  ContractMatchRequest
+} from '../../../core/models/ai-intelligence.model';
 import { InputField } from '../../../library/ui/components/input-field/input-field';
 import { Chip } from '../../../library/ui/components/chip/chip';
 import { Button } from '../../../library/ui/components/button/button';
@@ -13,7 +18,7 @@ import { Contract } from '../../../core/models/contract.model';
 import { InputOption } from '../../../core/models/ui.model';
 import { MasterDataService } from '../../../core/services/master-data.service';
 import { BehaviorSubject, combineLatest, Subscription } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+
 @Component({
   selector: 'app-find-contracts',
   standalone: true,
@@ -21,7 +26,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
   templateUrl: './find-contracts.html',
   styleUrl: './find-contracts.css'
 })
-export class FindContracts implements OnInit {
+export class FindContracts implements OnInit, OnDestroy {
   activeTab: 'discover' | 'saved' = 'discover';
   rawContracts$ = new BehaviorSubject<Contract[]>([]);
   contracts: Contract[] = [];
@@ -29,6 +34,10 @@ export class FindContracts implements OnInit {
   isLoading: boolean = true;
   isAIMatching: boolean = false;
   isAIApplied: boolean = false;
+  aiMatchSummary: string = '';
+
+  // Freelancer profile skills (auto-loaded for 1-click AI matching)
+  freelancerProfileSkills: string[] = [];
 
   // Filter states
   searchQuery = '';
@@ -41,26 +50,44 @@ export class FindContracts implements OnInit {
   categoryOptions: InputOption[] = [{ label: 'All Categories', value: 'all' }];
 
   private filterSubscription?: Subscription;
+  private aiMatchSubscription?: Subscription;
 
   constructor(
     private contractService: ContractService,
-
     private profileService: ProfileService,
+    private aiIntelligenceService: AiIntelligenceService,
+    private toastService: ToastService,
     private router: Router,
     private masterDataService: MasterDataService
   ) { }
 
   ngOnInit(): void {
     this.fetchMasterData();
+    this.fetchFreelancerProfileSkills();
     this.setupReactiveFilters();
     this.fetchContracts();
     this.fetchSavedContractsBackground();
   }
 
   ngOnDestroy(): void {
-    if (this.filterSubscription) {
-      this.filterSubscription.unsubscribe();
-    }
+    this.filterSubscription?.unsubscribe();
+    this.aiMatchSubscription?.unsubscribe();
+  }
+
+  fetchFreelancerProfileSkills(): void {
+    this.profileService.getMyProfile().subscribe({
+      next: (res: any) => {
+        const profile = res?.profile || res?.data || res;
+        if (Array.isArray(profile?.skills)) {
+          this.freelancerProfileSkills = profile.skills
+            .map((s: any) => String(s || '').trim())
+            .filter(Boolean);
+        }
+      },
+      error: () => {
+        // Non-blocking: user can still pass skills via search box
+      }
+    });
   }
 
   fetchMasterData(): void {
@@ -198,6 +225,10 @@ export class FindContracts implements OnInit {
   }
 
   applyFilters(): void {
+    this.aiMatchSubscription?.unsubscribe();
+    this.isAIMatching = false;
+    this.isAIApplied = false;
+    this.aiMatchSummary = '';
     this.appliedFilters$.next({
       query: this.searchQuery,
       category: this.searchCategory,
@@ -206,10 +237,121 @@ export class FindContracts implements OnInit {
   }
 
   resetFilters(): void {
+    this.aiMatchSubscription?.unsubscribe();
+    this.isAIMatching = false;
+    this.isAIApplied = false;
+    this.aiMatchSummary = '';
     this.searchQuery = '';
     this.searchCategory = 'all';
     this.searchBudget = '';
     this.applyFilters();
+  }
+
+  // Live Freelancer Contract Matcher Agent (POST /api/v1/agents/th/contract-matcher)
+  runAiContractMatch(): void {
+    if (this.activeTab !== 'discover') {
+      this.activeTab = 'discover';
+    }
+
+    this.aiMatchSubscription?.unsubscribe();
+    this.isAIMatching = true;
+
+    const querySkills = (this.searchQuery || '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    const combinedSkillsMap = new Map<string, string>();
+    for (const s of [...querySkills, ...this.freelancerProfileSkills]) {
+      const key = s.toLowerCase();
+      if (!combinedSkillsMap.has(key)) {
+        combinedSkillsMap.set(key, s);
+      }
+    }
+
+    const payload: ContractMatchRequest = {
+      skills: Array.from(combinedSkillsMap.values()),
+      top_k: 10
+    };
+
+    if (this.searchCategory && this.searchCategory !== 'all') {
+      payload.category = this.searchCategory;
+    }
+
+    const parsedBudget = parseFloat((this.searchBudget || '').trim());
+    if (!isNaN(parsedBudget) && parsedBudget > 0) {
+      payload.budget = parsedBudget;
+    }
+
+    this.aiMatchSubscription = this.aiIntelligenceService
+      .matchContractsForFreelancer(payload)
+      .subscribe({
+        next: (response) => {
+          this.isAIMatching = false;
+          const matches = response?.data?.matches || [];
+
+          this.contracts = matches.map((item) => this.mapAiMatchToCardData(item));
+          this.isAIApplied = true;
+          this.aiMatchSummary =
+            response?.message ||
+            `Matched ${matches.length} open contract(s) ranked by shortlist probability.`;
+
+          this.toastService.show(this.aiMatchSummary, 'success');
+        },
+        error: (err) => {
+          this.isAIMatching = false;
+          const serviceErr = this.aiIntelligenceService.extractError(err);
+          this.toastService.show(serviceErr.message, 'error');
+        }
+      });
+  }
+
+  clearAiContractMatch(): void {
+    this.aiMatchSubscription?.unsubscribe();
+    this.isAIMatching = false;
+    this.isAIApplied = false;
+    this.aiMatchSummary = '';
+    this.applyFilters();
+  }
+
+  private mapAiMatchToCardData(match: ContractMatchItem): any {
+    const existing = this.rawContracts$
+      .getValue()
+      .find(c => c._id === match.contract_id);
+
+    const baseCard = existing ? this.mapToCardData(existing) : {
+      _id: match.contract_id,
+      industry: match.industry || 'General',
+      contractTitle: match.contract_title,
+      estimatedBudget: match.estimated_budget,
+      contractDescription: match.description_preview || '',
+      contractStartDate: '',
+      contractEndDate: '',
+      contractType: match.contract_type,
+      contractSubject: match.contract_subject,
+      totalDuration: match.total_duration || 'Unknown',
+      status: match.status || 'open',
+      hasApplied: match.has_applied || false,
+      hasSaved: match.has_saved || this.isContractSaved(match.contract_id)
+    };
+
+    const scorePercent = Math.round(match.score_percent ?? 0);
+    const shortlistChancePercent = Math.round(match.shortlist_chance_percent ?? 0);
+
+    return {
+      ...baseCard,
+      clientName: baseCard.clientName || match.client_name,
+      hasApplied: baseCard.hasApplied ?? match.has_applied ?? false,
+      hasSaved: this.isContractSaved(match.contract_id) || baseCard.hasSaved || match.has_saved,
+      matchRank: match.rank,
+      matchPercentage: scorePercent,
+      matchCategory: match.shortlist_tier || (scorePercent >= 80 ? 'High' : scorePercent >= 60 ? 'Average' : 'Low'),
+      shortlistChancePercent,
+      shortlistTier: match.shortlist_tier,
+      matchedSkills: match.matched_skills || [],
+      missingSkills: match.missing_skills || [],
+      matchReasoning: match.match_reason
+    };
   }
 
   removeFilter(filterToRemove: { label: string, type: string, value: string }): void {

@@ -24,15 +24,18 @@
           <i class="bi bi-arrow-left fs-6"></i>
         </a>
         <div class="min-w-0">
-          <h1 class="fw-bold fs-4 mb-0 text-dark text-truncate">{{ editContractId ? 'Edit Contract' : 'Create New Contract' }}</h1>
-          <p class="text-muted small mb-0">{{ editContractId ? 'Update the details below to edit your contract' : 'Fill in the details below to create a new contract' }}</p>
+          <h1 class="fw-bold fs-4 mb-0 text-dark text-truncate">{{ editContractId ? 'Edit Contract' : 'Create New
+            Contract' }}</h1>
+          <p class="text-muted small mb-0">{{ editContractId ? 'Update the details below to edit your contract' : 'Fill
+            in the details below to create a new contract' }}</p>
         </div>
       </div>
 
       <!-- Basic Details -->
       <div class="mb-4">
         <div class="d-flex align-items-center gap-2 mb-3">
-          <div class="rounded-3 bg-primary bg-opacity-10 text-primary p-2 d-flex align-items-center justify-content-center"
+          <div
+            class="rounded-3 bg-primary bg-opacity-10 text-primary p-2 d-flex align-items-center justify-content-center"
             style="width: 36px; height: 36px;">
             <i class="bi bi-file-earmark-text fs-5"></i>
           </div>
@@ -41,147 +44,376 @@
 
         <div class="row g-3 g-md-4 mb-4">
           <div class="col-12 col-md-6">
-            <app-input-field
-              label="Contract Title"
-              type="text"
-              placeholder="Enter a clear contract title"
-              [required]="true"
-              [value]="contractForm.get('contractTitle')?.value"
+            <app-input-field label="Contract Title" type="text" placeholder="Enter a clear contract title"
+              [required]="true" [value]="contractForm.get('contractTitle')?.value"
               (valueChange)="contractForm.get('contractTitle')?.setValue($event); contractForm.get('contractTitle')?.markAsTouched(); contractForm.get('contractTitle')?.markAsDirty()"
               (blurred)="contractForm.get('contractTitle')?.markAsTouched()"
               [validation]="(contractForm.get('contractTitle')?.touched || contractForm.get('contractTitle')?.dirty) ? (contractForm.get('contractTitle')?.invalid ? 'error' : 'success') : 'none'"
-              errorMessage="Contract Title is required (min 5 chars, valid format)"
-            ></app-input-field>
+              errorMessage="Contract Title is required (min 5 chars, valid format)"></app-input-field>
           </div>
 
           <div class="col-12 col-md-6">
-            <app-input-field
-              label="Contract Type"
-              type="select"
-              placeholder="Select contract type"
-              [required]="true"
-              [options]="contractTypeOptions"
-              [value]="contractForm.get('contractType')?.value"
+            <app-input-field label="Contract Type" type="select" placeholder="Select contract type" [required]="true"
+              [options]="contractTypeOptions" [value]="contractForm.get('contractType')?.value"
               (valueChange)="contractForm.get('contractType')?.setValue($event); contractForm.get('contractType')?.markAsTouched(); contractForm.get('contractType')?.markAsDirty()"
               (blurred)="contractForm.get('contractType')?.markAsTouched()"
               [validation]="(contractForm.get('contractType')?.touched || contractForm.get('contractType')?.dirty) ? (contractForm.get('contractType')?.invalid ? 'error' : 'success') : 'none'"
-              errorMessage="Contract Type is required"
-            ></app-input-field>
+              errorMessage="Contract Type is required"></app-input-field>
           </div>
 
           <div class="col-12 col-md-6">
-            <app-input-field
-              label="Contract Category"
-              type="select"
-              placeholder="Select category"
-              [options]="contractCategoryOptions"
-              [value]="contractForm.get('contractCategory')?.value"
+            <app-input-field label="Contract Category" type="select" placeholder="Select category"
+              [options]="contractCategoryOptions" [value]="contractForm.get('contractCategory')?.value"
               (valueChange)="contractForm.get('contractCategory')?.setValue($event); contractForm.get('contractCategory')?.markAsTouched(); contractForm.get('contractCategory')?.markAsDirty()"
               (blurred)="contractForm.get('contractCategory')?.markAsTouched()"
-              [validation]="(contractForm.get('contractCategory')?.touched || contractForm.get('contractCategory')?.dirty) ? (contractForm.get('contractCategory')?.invalid ? 'error' : 'success') : 'none'"
-            ></app-input-field>
+              [validation]="(contractForm.get('contractCategory')?.touched || contractForm.get('contractCategory')?.dirty) ? (contractForm.get('contractCategory')?.invalid ? 'error' : 'success') : 'none'"></app-input-field>
           </div>
 
           <div class="col-12 col-md-6">
-            <app-input-field
-              label="Contract Subject"
-              type="select"
-              placeholder="Select subject"
-              [required]="true"
-              [options]="contractSubjectOptions"
-              [value]="contractForm.get('contractSubject')?.value"
+            <app-input-field label="Contract Subject" type="select" placeholder="Select subject" [required]="true"
+              [options]="contractSubjectOptions" [value]="contractForm.get('contractSubject')?.value"
               (valueChange)="contractForm.get('contractSubject')?.setValue($event); contractForm.get('contractSubject')?.markAsTouched(); contractForm.get('contractSubject')?.markAsDirty()"
               (blurred)="contractForm.get('contractSubject')?.markAsTouched()"
               [validation]="(contractForm.get('contractSubject')?.touched || contractForm.get('contractSubject')?.dirty) ? (contractForm.get('contractSubject')?.invalid ? 'error' : 'success') : 'none'"
-              errorMessage="Contract Subject is required"
-            ></app-input-field>
+              errorMessage="Contract Subject is required"></app-input-field>
           </div>
         </div>
 
         <div class="mb-4">
-          <app-rich-text-editor
-            formControlName="contractDescription"
-            label="Contract Description"
-            [required]="true"
-            placeholder="Describe the work, objectives, deliverables, and any important details..."
-            height="180px"
+          <div class="description-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <label class="form-label fw-semibold text-dark mb-0" style="font-size: 0.85rem;">
+                Contract Description
+                <span class="text-danger ms-1 fw-bold" style="color: #dc2626 !important;">*</span>
+              </label>
+              @if (lastAiGeneratedMode && contractForm.get('contractDescription')?.value) {
+              <span class="ai-generated-badge">
+                <i class="bi bi-stars"></i>
+                AI Draft ({{ lastAiGeneratedMode === 'guided' ? 'Guided' : 'Auto' }}) &bull; Editable
+              </span>
+              }
+            </div>
+
+            <app-button [variant]="isAiPanelOpen ? 'outline-ai' : 'ai'" size="sm"
+              [label]="isGeneratingDescription ? 'Generating...' : (isLoadingQuestions ? 'Preparing AI...' : (isAiPanelOpen ? 'Close AI' : 'Use AI'))"
+              [loading]="isAiBusy" [disabled]="isAiBusy"
+              title="Generate contract description using AI (Guided or Auto mode)"
+              (clicked)="openAiAssistant()">
+              @if (isAiBusy) {
+              <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+              } @else if (isAiPanelOpen) {
+              <i class="bi bi-x-lg"></i>
+              } @else {
+              <i class="bi bi-stars"></i>
+              }
+            </app-button>
+          </div>
+
+          <!-- Inline AI Contract Generator Panel (Only visible when user clicks "Use AI") -->
+          @if (isAiPanelOpen) {
+          <div class="ai-assistant-panel mb-3">
+            <!-- Panel Header -->
+            <div class="ai-panel-header d-flex justify-content-between align-items-start gap-2">
+              <div class="d-flex align-items-center gap-2 min-w-0">
+                <div class="ai-panel-icon">
+                  <i class="bi bi-stars"></i>
+                </div>
+                <div class="min-w-0">
+                  <h3 class="ai-panel-title mb-0">AI Contract Description Assistant</h3>
+                  <p class="ai-panel-subtitle mb-0">
+                    Choose Guided Mode for tailored questions or Auto Mode for an instant editable draft.
+                  </p>
+                </div>
+              </div>
+
+              <button type="button" class="ai-panel-close" aria-label="Close AI Assistant"
+                (click)="closeAiAssistant()">
+                <i class="bi bi-x-lg"></i>
+              </button>
+            </div>
+
+            <!-- Active Context Summary -->
+            @if (aiContextSnapshot) {
+            <div class="ai-context-bar d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <div class="d-flex align-items-center flex-wrap gap-1">
+                <span class="ai-context-chip" title="Contract Title">
+                  <i class="bi bi-file-text"></i> {{ aiContextSnapshot.contract_title }}
+                </span>
+                <span class="ai-context-chip" title="Contract Type">
+                  <i class="bi bi-briefcase"></i> {{ aiContextSnapshot.contract_type }}
+                </span>
+                @if (aiContextSnapshot.contract_category) {
+                <span class="ai-context-chip" title="Contract Category">
+                  <i class="bi bi-grid"></i> {{ aiContextSnapshot.contract_category }}
+                </span>
+                }
+                <span class="ai-context-chip" title="Contract Subject">
+                  <i class="bi bi-tag"></i> {{ aiContextSnapshot.contract_subject }}
+                </span>
+              </div>
+
+              @if (isAiContextOutdated && !isAiBusy) {
+              <button type="button" class="ai-refresh-btn"
+                (click)="aiMode === 'guided' ? startGuidedMode() : backToAiModeSelector()">
+                <i class="bi bi-arrow-clockwise"></i> Fields changed &mdash; Refresh
+              </button>
+              }
+            </div>
+            }
+
+            <!-- Error Banner -->
+            @if (aiError) {
+            <div class="ai-error-banner d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                <span>{{ aiError }}</span>
+              </div>
+              <button type="button" class="ai-retry-btn"
+                (click)="aiMode === 'auto' ? generateAutoDescription() : (aiQuestions.length ? generateGuidedDescription() : startGuidedMode())">
+                <i class="bi bi-arrow-repeat"></i> Retry
+              </button>
+            </div>
+            }
+
+            <!-- Step 0: Mode Selector -->
+            @if (!aiMode) {
+            <div class="row g-3 mt-1">
+              <div class="col-12 col-md-6">
+                <button type="button" class="ai-mode-card ai-mode-card-recommended w-100 text-start"
+                  (click)="startGuidedMode()">
+                  <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <div class="ai-mode-icon">
+                      <i class="bi bi-ui-checks-grid"></i>
+                    </div>
+                    <span class="ai-recommended-pill">Recommended</span>
+                  </div>
+                  <div class="ai-mode-title">Guided Mode (Human-in-the-Loop)</div>
+                  <p class="ai-mode-desc mb-0">
+                    Answer 4&ndash;6 quick clickable follow-up questions tailored to your contract for a detailed, accurate description.
+                  </p>
+                </button>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <button type="button" class="ai-mode-card w-100 text-start" (click)="generateAutoDescription()">
+                  <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <div class="ai-mode-icon ai-mode-icon-auto">
+                      <i class="bi bi-lightning-charge-fill"></i>
+                    </div>
+                    <span class="ai-fast-pill">1-Click Draft</span>
+                  </div>
+                  <div class="ai-mode-title">AI Auto Mode</div>
+                  <p class="ai-mode-desc mb-0">
+                    Skip follow-up questions and instantly generate a complete contract description from your 4 fields.
+                  </p>
+                </button>
+              </div>
+            </div>
+            }
+
+            <!-- Auto Mode State -->
+            @if (aiMode === 'auto') {
+            <div class="ai-loading-state">
+              @if (isGeneratingDescription) {
+              <div class="ai-spinner-ring" role="status" aria-hidden="true"></div>
+              <div class="ai-loading-title">Drafting your contract description...</div>
+              <div class="ai-loading-sub">Generating a structured rich-text description from your contract details.</div>
+              } @else {
+              <div class="d-flex align-items-center justify-content-center flex-wrap gap-2">
+                <app-button variant="outline-secondary" size="sm" label="Back to Modes"
+                  (clicked)="backToAiModeSelector()">
+                </app-button>
+                <app-button variant="ai" size="sm" label="Try Auto Draft Again"
+                  (clicked)="generateAutoDescription()">
+                  <i class="bi bi-lightning-charge-fill"></i>
+                </app-button>
+              </div>
+              }
+            </div>
+            }
+
+            <!-- Guided Mode State -->
+            @if (aiMode === 'guided') {
+            <div class="ai-guided-container">
+              <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                <button type="button" class="ai-back-link" [disabled]="isAiBusy" (click)="backToAiModeSelector()">
+                  <i class="bi bi-arrow-left"></i> Change mode
+                </button>
+
+                @if (!isLoadingQuestions && aiQuestions.length > 0) {
+                <div class="d-flex align-items-center gap-2">
+                  <span class="ai-progress-pill">
+                    {{ answeredQuestionsCount }} / {{ aiQuestions.length }} answered
+                  </span>
+                  <button type="button" class="ai-icon-text-btn" [disabled]="isAiBusy" (click)="startGuidedMode()"
+                    title="Regenerate follow-up questions">
+                    <i class="bi bi-arrow-clockwise"></i> Refresh
+                  </button>
+                </div>
+                }
+              </div>
+
+              <!-- Loading Questions -->
+              @if (isLoadingQuestions) {
+              <div class="ai-loading-state">
+                <div class="ai-spinner-ring" role="status" aria-hidden="true"></div>
+                <div class="ai-loading-title">Preparing tailored follow-up questions...</div>
+                <div class="ai-loading-sub">Analyzing your title, type, category, and subject.</div>
+              </div>
+              } @else {
+              <!-- Dynamic Question List -->
+              @if (aiQuestions.length > 0) {
+              <div class="ai-questions-list">
+                @for (q of aiQuestions; track q.id; let idx = $index) {
+                <div class="ai-question-card" [class.is-answered]="isQuestionAnswered(q)">
+                  <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                    <div class="d-flex align-items-start gap-2">
+                      <span class="ai-question-num">{{ idx + 1 }}</span>
+                      <div class="ai-question-text">{{ q.question }}</div>
+                    </div>
+                    <span class="ai-question-badge" [class.is-required]="q.required">
+                      {{ q.required ? 'Required' : 'Optional' }}
+                    </span>
+                  </div>
+
+                  <!-- Single Select -->
+                  @if (resolveInputType(q) === 'single_select') {
+                  <div class="ai-options-grid">
+                    @for (option of q.options; track option) {
+                    <button type="button" class="ai-option-chip"
+                      [class.is-selected]="selectedSingleAnswers[q.id] === option"
+                      [disabled]="isGeneratingDescription"
+                      (click)="selectSingleOption(q, option)">
+                      @if (selectedSingleAnswers[q.id] === option) {
+                      <i class="bi bi-check-circle-fill"></i>
+                      }
+                      <span>{{ option }}</span>
+                    </button>
+                    }
+                  </div>
+                  @if (q.allow_custom) {
+                  <input type="text" class="form-control form-control-sm ai-custom-input mt-2"
+                    [value]="customAnswers[q.id] || ''"
+                    [disabled]="isGeneratingDescription"
+                    [placeholder]="q.placeholder || 'Or type a custom answer...'"
+                    (input)="onCustomAnswerInput(q, $any($event.target).value)"
+                    (keydown.enter)="$event.preventDefault()" />
+                  }
+                  }
+
+                  <!-- Multi Select -->
+                  @else if (resolveInputType(q) === 'multi_select') {
+                  <div class="ai-multi-hint mb-2">Select one or more options</div>
+                  <div class="ai-options-grid">
+                    @for (option of q.options; track option) {
+                    <button type="button" class="ai-option-chip"
+                      [class.is-selected]="isMultiOptionSelected(q.id, option)"
+                      [disabled]="isGeneratingDescription"
+                      (click)="toggleMultiOption(q.id, option)">
+                      <i class="bi" [class.bi-check-square-fill]="isMultiOptionSelected(q.id, option)"
+                        [class.bi-square]="!isMultiOptionSelected(q.id, option)"></i>
+                      <span>{{ option }}</span>
+                    </button>
+                    }
+                  </div>
+                  @if (q.allow_custom) {
+                  <input type="text" class="form-control form-control-sm ai-custom-input mt-2"
+                    [value]="customAnswers[q.id] || ''"
+                    [disabled]="isGeneratingDescription"
+                    [placeholder]="q.placeholder || 'Add custom requirement (optional)...'"
+                    (input)="onCustomAnswerInput(q, $any($event.target).value)"
+                    (keydown.enter)="$event.preventDefault()" />
+                  }
+                  }
+
+                  <!-- Free Text -->
+                  @else {
+                  <input type="text" class="form-control form-control-sm ai-custom-input"
+                    [value]="customAnswers[q.id] || ''"
+                    [disabled]="isGeneratingDescription"
+                    [placeholder]="q.placeholder || 'Type your answer...'"
+                    (input)="onCustomAnswerInput(q, $any($event.target).value)"
+                    (keydown.enter)="$event.preventDefault()" />
+                  }
+                </div>
+                }
+              </div>
+              }
+
+              <!-- Guided Footer Actions -->
+              <div class="ai-guided-footer d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3 pt-3">
+                <button type="button" class="ai-skip-btn" [disabled]="isGeneratingDescription"
+                  (click)="generateAutoDescription()">
+                  <i class="bi bi-lightning-charge"></i> Skip &amp; Generate Auto Draft
+                </button>
+
+                <app-button variant="ai" size="sm"
+                  [label]="isGeneratingDescription ? 'Generating Description...' : 'Generate Description'"
+                  [loading]="isGeneratingDescription" [disabled]="isGeneratingDescription"
+                  (clicked)="generateGuidedDescription()">
+                  @if (isGeneratingDescription) {
+                  <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                  } @else {
+                  <i class="bi bi-stars"></i>
+                  }
+                </app-button>
+              </div>
+              }
+            </div>
+            }
+          </div>
+          }
+
+          <app-rich-text-editor formControlName="contractDescription" [required]="true"
+            placeholder="Describe the work, objectives, deliverables, and any important details..." height="180px"
             [validation]="(contractForm.get('contractDescription')?.touched || contractForm.get('contractDescription')?.dirty) ? (contractForm.get('contractDescription')?.invalid ? 'error' : 'success') : 'none'"
-            errorMessage="Contract Description is required"
-          ></app-rich-text-editor>
+            errorMessage="Contract Description is required"></app-rich-text-editor>
         </div>
 
         <div class="row g-3 g-md-4 mb-4">
           <div class="col-12 col-sm-6 col-md-6">
-            <app-input-field
-              label="Contract Start Date"
-              type="date"
-              placeholder="Select start date"
-              [required]="true"
+            <app-input-field label="Contract Start Date" type="date" placeholder="Select start date" [required]="true"
               [value]="contractForm.get('contractStartDate')?.value"
               (valueChange)="contractForm.get('contractStartDate')?.setValue($event); contractForm.get('contractStartDate')?.markAsTouched(); contractForm.get('contractStartDate')?.markAsDirty()"
               (blurred)="contractForm.get('contractStartDate')?.markAsTouched()"
               [validation]="(contractForm.get('contractStartDate')?.touched || contractForm.get('contractStartDate')?.dirty) ? (contractForm.get('contractStartDate')?.invalid ? 'error' : 'success') : 'none'"
-              errorMessage="Start Date is required"
-            ></app-input-field>
+              errorMessage="Start Date is required"></app-input-field>
           </div>
 
           <div class="col-12 col-sm-6 col-md-6">
-            <app-input-field
-              label="Contract End Date"
-              type="date"
-              placeholder="Select end date"
-              [required]="true"
+            <app-input-field label="Contract End Date" type="date" placeholder="Select end date" [required]="true"
               [value]="contractForm.get('contractEndDate')?.value"
               (valueChange)="contractForm.get('contractEndDate')?.setValue($event); contractForm.get('contractEndDate')?.markAsTouched(); contractForm.get('contractEndDate')?.markAsDirty()"
               (blurred)="contractForm.get('contractEndDate')?.markAsTouched()"
               [validation]="(contractForm.get('contractEndDate')?.touched || contractForm.get('contractEndDate')?.dirty) ? (contractForm.get('contractEndDate')?.invalid ? 'error' : 'success') : 'none'"
-              errorMessage="End Date is required"
-            ></app-input-field>
+              errorMessage="End Date is required"></app-input-field>
           </div>
 
           <div class="col-12 col-sm-6 col-md-6">
-            <app-input-field
-              label="Estimated Budget (₹)"
-              type="text"
-              placeholder="Enter total budget"
-              [required]="true"
+            <app-input-field label="Estimated Budget (₹)" type="text" placeholder="Enter total budget" [required]="true"
               [value]="contractForm.get('estimatedBudget')?.value"
               (valueChange)="contractForm.get('estimatedBudget')?.setValue($event); contractForm.get('estimatedBudget')?.markAsTouched(); contractForm.get('estimatedBudget')?.markAsDirty()"
               (blurred)="contractForm.get('estimatedBudget')?.markAsTouched()"
               [validation]="(contractForm.get('estimatedBudget')?.touched || contractForm.get('estimatedBudget')?.dirty) ? (contractForm.get('estimatedBudget')?.invalid ? 'error' : 'success') : 'none'"
-              errorMessage="Budget is required (min 30000, max 75000, numbers only)"
-            ></app-input-field>
+              errorMessage="Budget is required (min 30000, max 75000, numbers only)"></app-input-field>
           </div>
 
           <div class="col-12 col-sm-6 col-md-6">
-            <app-input-field
-              label="Contract Status"
-              type="select"
-              placeholder="Select status"
-              [options]="contractStatusOptions"
-              [value]="contractForm.get('status')?.value"
+            <app-input-field label="Contract Status" type="select" placeholder="Select status"
+              [options]="contractStatusOptions" [value]="contractForm.get('status')?.value"
               (valueChange)="contractForm.get('status')?.setValue($event); contractForm.get('status')?.markAsTouched(); contractForm.get('status')?.markAsDirty()"
               (blurred)="contractForm.get('status')?.markAsTouched()"
-              [validation]="(contractForm.get('status')?.touched || contractForm.get('status')?.dirty) ? (contractForm.get('status')?.invalid ? 'error' : 'success') : 'none'"
-            ></app-input-field>
+              [validation]="(contractForm.get('status')?.touched || contractForm.get('status')?.dirty) ? (contractForm.get('status')?.invalid ? 'error' : 'success') : 'none'"></app-input-field>
           </div>
         </div>
       </div>
 
       <!-- Action Buttons (Responsive in 1 row side-by-side with justify-content-between) -->
       <div class="d-flex justify-content-between align-items-center gap-3 pt-4 border-top mt-4">
-        <app-button
-          label="Cancel"
-          variant="secondary"
-          appearance="ghost"
-          routerLink="/manage-contract">
+        <app-button label="Cancel" variant="secondary" appearance="ghost" routerLink="/manage-contract">
         </app-button>
-        <app-button
-          [label]="editContractId ? 'Update Contract' : 'Create Contract'"
-          variant="primary"
-          type="submit"
-          [loading]="isSubmitting"
-          [disabled]="isSubmitting">
+        <app-button [label]="editContractId ? 'Update Contract' : 'Create Contract'" variant="primary" type="submit"
+          [loading]="isSubmitting" [disabled]="isSubmitting">
         </app-button>
       </div>
 

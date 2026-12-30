@@ -8,12 +8,17 @@ export class TokenService {
   private readonly TOKEN_KEY = 'auth_token';
   private readonly ROLE_KEY = 'user_role';
   private readonly PROFILE_COMPLETED_KEY = 'profile_completed';
+  private readonly AI_SESSION_PREFIX = 'th_ai_chat_session_';
 
   constructor() { }
 
   setToken(token: string): void {
     if (typeof window !== 'undefined' && window.localStorage) {
+      const previous = localStorage.getItem(this.TOKEN_KEY);
       localStorage.setItem(this.TOKEN_KEY, token);
+      if (previous !== token) {
+        this.clearAiChatSessions();
+      }
     }
   }
 
@@ -32,7 +37,11 @@ export class TokenService {
 
   setRole(role: string): void {
     if (typeof window !== 'undefined' && window.localStorage) {
+      const previous = localStorage.getItem(this.ROLE_KEY);
       localStorage.setItem(this.ROLE_KEY, role);
+      if (previous?.toLowerCase() !== role?.toLowerCase()) {
+        this.clearAiChatSessions();
+      }
     }
   }
 
@@ -73,6 +82,19 @@ export class TokenService {
     this.removeToken();
     this.removeRole();
     this.removeProfileCompleted();
+    this.clearAiChatSessions();
+  }
+
+  clearAiChatSessions(): void {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(this.AI_SESSION_PREFIX)) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach(key => localStorage.removeItem(key));
   }
 
   isAuthenticated(): boolean {

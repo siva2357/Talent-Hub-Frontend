@@ -11,6 +11,7 @@ export const NAV_LINKS: NavLink[] = [
   { label: 'Reports', path: '/reports', icon: 'bi bi-file-earmark-text', roles: ['admin'] },
   { label: 'Support Request', path: '/support-request', icon: 'bi bi-question-circle', roles: ['admin'] },
   { label: 'Blog Manager', path: '/blog-manager', icon: 'bi bi-layout-text-sidebar-reverse', roles: ['admin'] },
+  { label: 'Documents', path: '/documents', icon: 'bi bi-folder2-open', roles: ['admin'] },
 
   // Client only
   { label: 'Manage Contracts', path: '/manage-contract', icon: 'bi bi-file-earmark-medical', roles: ['client'] },

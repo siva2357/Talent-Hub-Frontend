@@ -39,7 +39,7 @@
         </div>
         <div class="min-w-0">
           <span class="text-uppercase text-muted fw-bold d-block meet-person-label">
-            Interview with
+            {{ personLabel }}
           </span>
           <span class="fw-semibold text-dark d-block text-truncate meet-person-name" [title]="interview.otherUser.name">
             {{ interview.otherUser.name }}
@@ -86,23 +86,35 @@
     </div>
 
     <!-- Footer Action -->
-    <div class="d-flex align-items-center justify-content-end pt-2 border-top mt-auto">
-      @if (isCompleted) {
+    <div class="d-flex align-items-center justify-content-between gap-2 pt-2 border-top mt-auto flex-wrap">
+      @if (showAiAnalysis) {
         <app-button
-          variant="success"
-          label="Meet Completed"
+          variant="outline-ai"
+          label="AI Analysis"
           size="sm"
-          [disabled]="true">
-        </app-button>
-      } @else {
-        <app-button
-          variant="primary"
-          label="Join Meeting"
-          size="sm"
-          [disabled]="!interview.interview.link"
-          (clicked)="onJoin()">
+          (clicked)="onViewAnalysis()">
+          <i class="bi bi-stars"></i>
         </app-button>
       }
+
+      <div class="ms-auto">
+        @if (isCompleted) {
+          <app-button
+            variant="success"
+            label="Meet Completed"
+            size="sm"
+            [disabled]="true">
+          </app-button>
+        } @else {
+          <app-button
+            variant="primary"
+            label="Join Meeting"
+            size="sm"
+            [disabled]="!interview.interview.link"
+            (clicked)="onJoin()">
+          </app-button>
+        }
+      </div>
     </div>
   </div>
 </div>

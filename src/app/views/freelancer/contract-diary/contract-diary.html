@@ -84,85 +84,225 @@
       }
     </div>
 
-    <!-- Project Phases Header Section -->
-    <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
-      <div class="min-w-0">
-        <h3 class="fs-5 fw-bold text-dark mb-1">Project Phases</h3>
-        <p class="text-muted mb-0" style="font-size: 14px; line-height: 1.4;">
-          Track progress and deliverables of all contract phases
-        </p>
+    <!-- Main Split Layout: col-7 Project Phases Table & col-5 AI Contract Progress Summary -->
+    <div class="row g-4 align-items-start">
+      <!-- Left Column (col-7): Project Phases Table -->
+      <div class="col-12 col-lg-7 min-w-0">
+        <!-- Project Phases Header Section -->
+        <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+          <div class="min-w-0">
+            <h3 class="fs-5 fw-bold text-dark mb-1">Project Phases</h3>
+            <p class="text-muted mb-0" style="font-size: 14px; line-height: 1.4;">
+              Track progress and deliverables of all contract phases
+            </p>
+          </div>
+        </div>
+
+        <!-- Desktop: Table view (Large screens >= 992px) -->
+        <div class="d-none d-lg-block table-responsive">
+          <app-table [columns]="columns" [data]="diary?.phases" [loading]="isLoading"></app-table>
+        </div>
+
+        <!-- Mobile & Tablet: Cards List View (< 992px) -->
+        <div class="d-lg-none">
+          @if (isLoading) {
+          <div class="text-center py-4 text-muted small">Loading phases...</div>
+          } @else if (!diary?.phases || diary?.phases?.length === 0) {
+          <div class="text-center py-4 text-muted small">No phases found for this contract.</div>
+          } @else {
+          <div class="d-flex flex-column gap-3">
+            @for (phase of diary.phases; track phase._id || $index; let i = $index) {
+            <div class="phase-mobile-card border rounded-3 p-3 bg-white shadow-sm">
+              <!-- Card Header: Number + Title + Action -->
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                  <span
+                    class="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                    style="width: 28px; height: 28px; font-size: 0.75rem;">
+                    {{ i + 1 }}
+                  </span>
+                  <h6 class="fw-bold mb-0 text-dark text-truncate" [title]="phase.name">
+                    {{ phase.name }}
+                  </h6>
+                </div>
+
+                <div class="dropdown flex-shrink-0">
+                  <button class="btn btn-sm btn-link text-dark p-0 text-decoration-none" type="button"
+                    data-bs-toggle="dropdown" aria-expanded="false" data-bs-display="static">
+                    <i class="bi bi-three-dots-vertical fs-6"></i>
+                  </button>
+                  <div class="dropdown-menu dropdown-menu-end p-0 border-0 bg-transparent shadow-none"
+                    style="min-width: auto;">
+                    <app-dropdown [items]="getDropdownItems(phase)" (itemSelected)="onDropdownAction($event, phase)"
+                      class="d-block" style="position: relative;">
+                    </app-dropdown>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Status Badge -->
+              <div class="mb-3">
+                <app-badge [label]="phase.status" [variant]="getBadgeVariant(phase.status)" appearance="subtle"
+                  [rounded]="true" size="small" class="text-capitalize"></app-badge>
+              </div>
+
+              <!-- Key Details Row: Budget & Due Date -->
+              <div class="d-flex align-items-center justify-content-between pt-2 border-top gap-2 text-muted small">
+                <div>
+                  <span class="d-block text-uppercase fw-semibold" style="font-size: 0.65rem;">Budget</span>
+                  <span class="fw-bold text-dark fs-6">₹{{ phase.amount | number }}</span>
+                </div>
+
+                <div class="text-end">
+                  <span class="d-block text-uppercase fw-semibold" style="font-size: 0.65rem;">Due Date</span>
+                  <span class="fw-semibold text-dark d-flex align-items-center gap-1 justify-content-end"
+                    style="font-size: 0.8rem;">
+                    <i class="bi bi-calendar3 text-muted"></i> {{ phase.deadline | date:'MMM dd, yyyy' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+            }
+          </div>
+          }
+        </div>
       </div>
-    </div>
 
-    <!-- Project Phases Content (Full Width) -->
-
-    <!-- Desktop: Table view (Large screens >= 992px) -->
-    <div class="d-none d-lg-block table-responsive">
-      <app-table [columns]="columns" [data]="diary?.phases" [loading]="isLoading"></app-table>
-    </div>
-
-    <!-- Mobile & Tablet: Cards List View (< 992px) -->
-    <div class="d-lg-none">
-      @if (isLoading) {
-      <div class="text-center py-4 text-muted small">Loading phases...</div>
-      } @else if (!diary?.phases || diary?.phases?.length === 0) {
-      <div class="text-center py-4 text-muted small">No phases found for this contract.</div>
-      } @else {
-      <div class="d-flex flex-column gap-3">
-        @for (phase of diary.phases; track phase._id || $index; let i = $index) {
-        <div class="phase-mobile-card border rounded-3 p-3 bg-white shadow-sm">
-          <!-- Card Header: Number + Title + Action -->
-          <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+      <!-- Right Column (col-5): AI Contract Progress Summary & Analytics -->
+      <div class="col-12 col-lg-5 min-w-0">
+        <div class="glass-card ai-analytics-card p-3 p-sm-4 bg-white border">
+          <!-- Card Header -->
+          <div class="d-flex align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom border-light">
             <div class="d-flex align-items-center gap-2 min-w-0">
-              <span
-                class="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0"
-                style="width: 28px; height: 28px; font-size: 0.75rem;">
-                {{ i + 1 }}
-              </span>
-              <h6 class="fw-bold mb-0 text-dark text-truncate" [title]="phase.name">
-                {{ phase.name }}
-              </h6>
+              <div class="ai-icon-badge flex-shrink-0">
+                <i class="bi bi-stars"></i>
+              </div>
+              <div class="min-w-0">
+                <h3 class="fs-6 fw-bold text-dark mb-0 text-truncate">AI Progress Summary</h3>
+                <span class="text-muted" style="font-size: 12px;">Live delivery &amp; earnings analytics</span>
+              </div>
             </div>
 
-            <div class="dropdown flex-shrink-0">
-              <button class="btn btn-sm btn-link text-dark p-0 text-decoration-none" type="button"
-                data-bs-toggle="dropdown" aria-expanded="false" data-bs-display="static">
-                <i class="bi bi-three-dots-vertical fs-6"></i>
-              </button>
-              <div class="dropdown-menu dropdown-menu-end p-0 border-0 bg-transparent shadow-none"
-                style="min-width: auto;">
-                <app-dropdown [items]="getDropdownItems(phase)" (itemSelected)="onDropdownAction($event, phase)"
-                  class="d-block" style="position: relative;">
-                </app-dropdown>
+            <app-button variant="outline-ai" size="xs"
+              [label]="isRefreshingSummary ? 'Updating...' : 'Refresh'"
+              [loading]="isRefreshingSummary"
+              [disabled]="isRefreshingSummary"
+              (clicked)="refreshAiSummary()">
+              @if (isRefreshingSummary) {
+              <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+              } @else {
+              <i class="bi bi-arrow-clockwise"></i>
+              }
+            </app-button>
+          </div>
+
+          <!-- Overall Progress Bar -->
+          <div class="mb-3">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="small fw-semibold text-dark">Overall Completion</span>
+              <span class="fw-bold ai-accent-text" style="font-size: 0.9rem;">{{ getOverallProgress() }}%</span>
+            </div>
+            <div class="ai-progress-track">
+              <div class="ai-progress-fill" [style.width.%]="getOverallProgress()"></div>
+            </div>
+            <div class="d-flex justify-content-between mt-1 text-muted" style="font-size: 11.5px;">
+              <span>{{ progressMetrics.approvedCount }} of {{ progressMetrics.totalPhases }} phases approved</span>
+              <span class="fw-semibold" [ngClass]="progressMetrics.healthClass">{{ progressMetrics.healthLabel }}</span>
+            </div>
+          </div>
+
+          <!-- AI Narrative Summary Box -->
+          <div class="ai-summary-box p-3 rounded-3 mb-3">
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <i class="bi bi-cpu ai-accent-text" style="font-size: 0.85rem;"></i>
+              <span class="fw-semibold text-dark" style="font-size: 0.78rem;">Progress Till Date</span>
+            </div>
+            <p class="text-secondary mb-0" style="font-size: 0.82rem; line-height: 1.55;">
+              {{ aiProgressSummary }}
+            </p>
+          </div>
+
+          <!-- 2x2 Metrics Grid -->
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <div class="ai-metric-tile p-2 p-sm-3 rounded-3">
+                <span class="ai-metric-label">Approved</span>
+                <div class="ai-metric-value text-success">{{ progressMetrics.approvedCount }}</div>
+                <span class="ai-metric-sub">Completed phases</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="ai-metric-tile p-2 p-sm-3 rounded-3">
+                <span class="ai-metric-label">Active / Review</span>
+                <div class="ai-metric-value text-primary">{{ progressMetrics.activeCount }}</div>
+                <span class="ai-metric-sub">In progress or submitted</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="ai-metric-tile p-2 p-sm-3 rounded-3">
+                <span class="ai-metric-label">Earnings Unlocked</span>
+                <div class="ai-metric-value text-dark">{{ progressMetrics.earnedPercent }}%</div>
+                <span class="ai-metric-sub">Released vs total budget</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="ai-metric-tile p-2 p-sm-3 rounded-3">
+                <span class="ai-metric-label">Pending / Revisions</span>
+                <div class="ai-metric-value text-warning">{{ progressMetrics.pendingCount }}</div>
+                <span class="ai-metric-sub">Needs your action</span>
               </div>
             </div>
           </div>
 
-          <!-- Status Badge -->
+          <!-- Phase Distribution Analytics Bars -->
           <div class="mb-3">
-            <app-badge [label]="phase.status" [variant]="getBadgeVariant(phase.status)" appearance="subtle"
-              [rounded]="true" size="small" class="text-capitalize"></app-badge>
+            <span class="d-block text-uppercase fw-semibold text-muted mb-2" style="font-size: 0.7rem; letter-spacing: 0.5px;">
+              Phase Distribution
+            </span>
+
+            <div class="d-flex flex-column gap-2">
+              <div>
+                <div class="d-flex justify-content-between" style="font-size: 0.76rem;">
+                  <span class="text-dark fw-medium">Approved</span>
+                  <span class="text-muted">{{ progressMetrics.approvedPercent }}%</span>
+                </div>
+                <div class="mini-bar-track">
+                  <div class="mini-bar-fill bg-success" [style.width.%]="progressMetrics.approvedPercent"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="d-flex justify-content-between" style="font-size: 0.76rem;">
+                  <span class="text-dark fw-medium">Active &amp; Submitted</span>
+                  <span class="text-muted">{{ progressMetrics.activePercent }}%</span>
+                </div>
+                <div class="mini-bar-track">
+                  <div class="mini-bar-fill bg-primary" [style.width.%]="progressMetrics.activePercent"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="d-flex justify-content-between" style="font-size: 0.76rem;">
+                  <span class="text-dark fw-medium">Pending / Changes</span>
+                  <span class="text-muted">{{ progressMetrics.pendingPercent }}%</span>
+                </div>
+                <div class="mini-bar-track">
+                  <div class="mini-bar-fill bg-warning" [style.width.%]="progressMetrics.pendingPercent"></div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <!-- Key Details Row: Budget & Due Date -->
-          <div class="d-flex align-items-center justify-content-between pt-2 border-top gap-2 text-muted small">
-            <div>
-              <span class="d-block text-uppercase fw-semibold" style="font-size: 0.65rem;">Budget</span>
-              <span class="fw-bold text-dark fs-6">₹{{ phase.amount | number }}</span>
-            </div>
-
-            <div class="text-end">
-              <span class="d-block text-uppercase fw-semibold" style="font-size: 0.65rem;">Due Date</span>
-              <span class="fw-semibold text-dark d-flex align-items-center gap-1 justify-content-end"
-                style="font-size: 0.8rem;">
-                <i class="bi bi-calendar3 text-muted"></i> {{ phase.deadline | date:'MMM dd, yyyy' }}
-              </span>
+          <!-- AI Next Recommended Step -->
+          <div class="ai-next-step p-2 px-3 rounded-3 d-flex align-items-start gap-2">
+            <i class="bi bi-lightbulb-fill text-warning mt-1 flex-shrink-0" style="font-size: 0.85rem;"></i>
+            <div style="font-size: 0.78rem; line-height: 1.45;">
+              <span class="fw-semibold text-dark d-block">Recommended Focus</span>
+              <span class="text-muted">{{ progressMetrics.nextStep }}</span>
             </div>
           </div>
         </div>
-        }
       </div>
-      }
     </div>
 
   </div>
