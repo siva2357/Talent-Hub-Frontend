@@ -155,6 +155,202 @@
 
     </section>
 
+    <!-- =================================================
+           AI REPORT ANALYZER CARD (LIVE API, ON-DEMAND BUTTON)
+           ================================================= -->
+
+    <section class="report-section">
+      <div class="report-card ai-report-card">
+        <!-- Header -->
+        <div class="ai-report-header d-flex align-items-center justify-content-between flex-wrap gap-3">
+          <div class="d-flex align-items-center gap-3 min-w-0">
+            <div class="ai-report-icon flex-shrink-0">
+              <i class="bi bi-stars"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="d-flex align-items-center flex-wrap gap-2">
+                <h2 class="ai-report-title mb-0">
+                  {{ aiReportAnalysis?.title || aiCardPromptMeta.title }}
+                </h2>
+                <span class="ai-category-pill">
+                  {{ aiReportAnalysis?.category || aiCardPromptMeta.badge }}
+                </span>
+                @if (aiReportAnalysis?.health_badge) {
+                <span class="ai-health-pill" [ngClass]="getHealthToneClass(aiReportAnalysis!.health_tone)">
+                  <i class="bi bi-lightning-charge-fill"></i>
+                  {{ aiReportAnalysis!.health_badge }}
+                </span>
+                }
+              </div>
+              <p class="ai-report-subtitle mb-0">
+                {{ aiReportAnalysis?.subtitle || aiCardPromptMeta.subtitle }}
+              </p>
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center flex-wrap gap-2">
+            <input
+              type="text"
+              class="form-control form-control-sm ai-target-input"
+              [(ngModel)]="customTargetValue"
+              [disabled]="isAnalyzingReport"
+              [placeholder]="aiCardPromptMeta.targetPlaceholder"
+              title="Optional custom target value (leave blank to auto-select next milestone)" />
+
+            <app-button
+              [variant]="aiReportAnalysis ? 'outline-ai' : 'ai'"
+              size="sm"
+              [label]="isAnalyzingReport ? 'Analyzing...' : (aiReportAnalysis ? 'Refresh Analysis' : 'Analyze with AI')"
+              [loading]="isAnalyzingReport"
+              [disabled]="isAnalyzingReport"
+              (clicked)="triggerAiReportAnalysis()">
+              @if (isAnalyzingReport) {
+              <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+              } @else if (aiReportAnalysis) {
+              <i class="bi bi-arrow-clockwise"></i>
+              } @else {
+              <i class="bi bi-stars"></i>
+              }
+            </app-button>
+          </div>
+        </div>
+
+        <div class="ai-report-body">
+          @if (isAnalyzingReport) {
+          <div class="ai-report-loading text-center py-4 px-3">
+            <div class="spinner-border text-primary mb-2" role="status" style="width: 1.5rem; height: 1.5rem;"></div>
+            <p class="fw-semibold text-dark small mb-1">Running AI Report Analyzer...</p>
+            <p class="text-muted mb-0" style="font-size: 0.78rem;">
+              Evaluating {{ reportCategoryKey }} metrics, target gaps, and action plan for {{ selectedPeriodLabel }}.
+            </p>
+          </div>
+          } @else if (!aiReportAnalysis) {
+          <!-- On-Demand Prompt State (Never called until admin clicks button) -->
+          <div class="ai-report-prompt text-center py-4 px-3">
+            <div class="ai-prompt-badge-icon mx-auto mb-3">
+              <i class="bi bi-stars"></i>
+            </div>
+            <h3 class="fs-6 fw-bold text-dark mb-1">Unlock {{ aiCardPromptMeta.title }}</h3>
+            <p class="text-muted mx-auto mb-3" style="font-size: 0.82rem; max-width: 520px; line-height: 1.55;">
+              {{ aiCardPromptMeta.description }}
+            </p>
+
+            @if (aiAnalysisError) {
+            <div class="ai-error-inline mb-3 mx-auto">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ aiAnalysisError }}
+            </div>
+            }
+
+            <app-button
+              variant="ai"
+              size="sm"
+              [label]="aiAnalysisError ? 'Try Again with AI' : 'Generate AI Report Analysis'"
+              (clicked)="triggerAiReportAnalysis()">
+              <i class="bi bi-stars"></i>
+            </app-button>
+          </div>
+          } @else {
+          <!-- 1. Executive Summary Banner -->
+          @if (aiReportAnalysis.executive_summary) {
+          <div class="ai-summary-strip p-3 rounded-3 mb-3">
+            <p class="text-secondary mb-0" style="font-size: 0.84rem; line-height: 1.6;">
+              {{ aiReportAnalysis.executive_summary }}
+            </p>
+          </div>
+          }
+
+          <!-- 2. 4 KPI Cards -->
+          @if (aiReportAnalysis.kpis.length) {
+          <div class="row g-3 mb-3">
+            @for (kpi of aiReportAnalysis.kpis; track kpi.key) {
+            <div class="col-6 col-lg-3">
+              <div class="ai-kpi-tile p-3 rounded-3 h-100">
+                <span class="ai-kpi-label">{{ kpi.label }}</span>
+                <div class="ai-kpi-value" [ngClass]="getKpiToneClass(kpi.tone)">{{ kpi.value_formatted }}</div>
+                <span class="ai-kpi-sub">{{ kpi.subtitle }}</span>
+              </div>
+            </div>
+            }
+          </div>
+          }
+
+          <!-- 3. Target Progress Bar -->
+          @if (aiReportAnalysis.target_plan) {
+          <div class="ai-target-plan-box p-3 rounded-3 mb-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+              <div>
+                <span class="ai-kpi-label d-block">{{ aiReportAnalysis.target_plan.metric_label }}</span>
+                <div class="d-flex align-items-baseline gap-1 mt-1">
+                  <strong class="text-dark fs-5">{{ aiReportAnalysis.target_plan.current_formatted }}</strong>
+                  <span class="text-muted small">of <strong class="text-dark">{{ aiReportAnalysis.target_plan.target_formatted }}</strong></span>
+                </div>
+              </div>
+              <div class="text-end">
+                <span class="ai-target-percent">{{ aiReportAnalysis.target_plan.progress_percent | number:'1.0-1' }}%</span>
+                <span class="d-block text-muted" style="font-size: 0.72rem;">
+                  Gap: <strong class="text-dark">{{ aiReportAnalysis.target_plan.gap_formatted }}</strong>
+                </span>
+              </div>
+            </div>
+
+            <div class="ai-target-track mb-2">
+              <div class="ai-target-fill"
+                [style.width.%]="aiReportAnalysis.target_plan.progress_percent > 100 ? 100 : aiReportAnalysis.target_plan.progress_percent">
+              </div>
+            </div>
+
+            @if (aiReportAnalysis.target_plan.units_needed_label) {
+            <div class="text-muted d-flex align-items-center gap-2" style="font-size: 0.76rem;">
+              <i class="bi bi-bullseye ai-accent-text"></i>
+              <span>{{ aiReportAnalysis.target_plan.units_needed_label }}</span>
+            </div>
+            }
+          </div>
+          }
+
+          <!-- 4. Key Insights Bullets -->
+          @if (aiReportAnalysis.key_insights.length) {
+          <div class="ai-insights-list-box p-3 rounded-3 mb-3">
+            <span class="ai-kpi-label d-block mb-2">Key AI Insights</span>
+            <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
+              @for (bullet of aiReportAnalysis.key_insights; track $index) {
+              <li class="d-flex align-items-start gap-2" style="font-size: 0.8rem; line-height: 1.5; color: #334155;">
+                <i class="bi bi-check-circle-fill ai-accent-text mt-1 flex-shrink-0" style="font-size: 0.78rem;"></i>
+                <span>{{ bullet }}</span>
+              </li>
+              }
+            </ul>
+          </div>
+          }
+
+          <!-- 5. How-to-Hit-Target Action Plan Cards -->
+          @if (aiReportAnalysis.action_plan.length) {
+          <div>
+            <span class="ai-kpi-label d-block mb-2">Target Attainment Action Plan</span>
+            <div class="row g-3">
+              @for (action of aiReportAnalysis.action_plan; track action.title) {
+              <div class="col-12 col-md-4">
+                <div class="ai-insight-tile p-3 rounded-3 h-100 d-flex flex-column">
+                  <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                    <strong class="text-dark" style="font-size: 0.83rem; line-height: 1.35;">{{ action.title }}</strong>
+                    <span class="ai-impact-badge flex-shrink-0" [ngClass]="getImpactBadgeClass(action.impact)">
+                      {{ action.impact }}
+                    </span>
+                  </div>
+                  <p class="text-muted mb-0" style="font-size: 0.78rem; line-height: 1.5;">
+                    {{ action.description }}
+                  </p>
+                </div>
+              </div>
+              }
+            </div>
+          </div>
+          }
+          }
+        </div>
+      </div>
+    </section>
+
 
 
     <!-- =================================================

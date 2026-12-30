@@ -513,3 +513,82 @@ export interface FeedbackSummaryResponseData {
   ai_generated: boolean;
   model: string;
 }
+
+// =========================================================
+// REPORT ANALYZER AGENT (ADMIN)
+// =========================================================
+
+export type ReportAnalyzerPeriod = 'yearly' | 'quarterly' | 'monthly';
+
+export type ReportAnalyzerTone = 'positive' | 'warning' | 'danger' | 'neutral' | 'info' | string;
+
+export interface ReportAnalyzerQueryOptions {
+  period?: ReportAnalyzerPeriod;
+  target_value?: number | null;
+  role?: string;
+}
+
+export interface ReportAnalyzerKpi {
+  key: string;
+  label: string;
+  value: number;
+  value_formatted: string;
+  subtitle: string;
+  tone: ReportAnalyzerTone;
+}
+
+export interface ReportAnalyzerTargetPlan {
+  metric_label: string;
+  current_value: number;
+  current_formatted: string;
+  target_value: number;
+  target_formatted: string;
+  gap_value: number;
+  gap_formatted: string;
+  progress_percent: number;
+  units_needed: number;
+  units_needed_label: string;
+}
+
+export interface ReportAnalyzerTrendSummary {
+  total_periods: number;
+  active_periods: number;
+  peak_period: string;
+  peak_value1: number;
+  peak_value2: number;
+  series1_total: number;
+  series2_total: number;
+}
+
+export interface ReportAnalyzerActionItem {
+  title: string;
+  impact: string;
+  description: string;
+}
+
+export interface ReportAnalyzerResponseData {
+  app_code: string;
+  agent: string;
+  tools_used: string[];
+  title: string;
+  subtitle: string;
+  report_id: string;
+  report_title: string;
+  report_description: string;
+  category: string;
+  period: string;
+  records_analyzed: number;
+  health_badge: string;
+  health_tone: ReportAnalyzerTone;
+  executive_summary: string;
+  kpis: ReportAnalyzerKpi[];
+  target_plan: ReportAnalyzerTargetPlan;
+  trend_summary: ReportAnalyzerTrendSummary;
+  category_breakdown: Record<string, unknown>;
+  key_insights: string[];
+  action_plan: ReportAnalyzerActionItem[];
+  ai_generated: boolean;
+  model: string;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+}

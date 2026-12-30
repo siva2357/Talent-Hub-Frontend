@@ -19,6 +19,8 @@ import {
   FeedbackSummaryResponseData,
   FinancialAdvisorResponseData,
   FreelancerFinancialReportData,
+  ReportAnalyzerQueryOptions,
+  ReportAnalyzerResponseData,
   SessionHistoryData,
   TalentMatchRequest,
   TalentMatchResponseData,
@@ -381,6 +383,37 @@ export class AiIntelligenceService {
   ): Observable<APIResponse<FeedbackSummaryResponseData>> {
     return this.http.get<APIResponse<FeedbackSummaryResponseData>>(
       `${this.agentsBaseUrl}/feedback-summary/${encodeURIComponent(contractId)}`
+    );
+  }
+
+  // =========================================================
+  // Report Analyzer Agent (Admin)
+  // =========================================================
+
+  /**
+   * Analyze an individual Admin Report (Users, Contracts, or Financial) with target attainment plan
+   * GET /api/v1/agents/th/report-analyzer/{report_id}?period=yearly&role=admin
+   */
+  analyzeAdminReport(
+    reportId: string,
+    options: ReportAnalyzerQueryOptions = {}
+  ): Observable<APIResponse<ReportAnalyzerResponseData>> {
+    let params = new HttpParams()
+      .set('period', options.period || 'yearly')
+      .set('role', options.role || 'admin');
+
+    if (
+      options.target_value !== undefined &&
+      options.target_value !== null &&
+      !isNaN(Number(options.target_value)) &&
+      Number(options.target_value) > 0
+    ) {
+      params = params.set('target_value', String(options.target_value));
+    }
+
+    return this.http.get<APIResponse<ReportAnalyzerResponseData>>(
+      `${this.agentsBaseUrl}/report-analyzer/${encodeURIComponent(reportId)}`,
+      { params }
     );
   }
 
