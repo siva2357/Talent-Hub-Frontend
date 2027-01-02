@@ -17,9 +17,9 @@
 
     <!-- Header & Tabs -->
     <header class="page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
-      <div>
+      <div class="header-intro">
         <h1>Your Meetings</h1>
-        <p>Manage contract progress syncs, job interviews, and AI meeting analysis reports.</p>
+        <p>Manage Interview, Daily Scrum &amp; Final Kickoff sessions with live 1-on-1 video, AI notes, and Cloud recordings.</p>
       </div>
 
       <!-- Tab Switcher: Contract Meetings vs Interview Meetings -->
@@ -50,45 +50,329 @@
       </div>
     </header>
 
-    <!-- Meetings Grid -->
-    <div class="row meetings-grid">
+    <!-- Meetings Section Card -->
+    <section class="meetings-section-card glass-card p-3 p-sm-4">
+      <div class="meetings-section-bar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi text-primary" [ngClass]="activeTab === 'contract' ? 'bi-kanban' : 'bi-person-video2'"></i>
+          <h2 class="fs-6 fw-bold text-dark mb-0">
+            {{ activeTab === 'contract' ? 'Contract Meetings' : 'Interview Meetings' }}
+          </h2>
+          <span class="badge bg-light text-secondary border rounded-pill" style="font-size: 0.72rem;">
+            {{ displayedMeetings.length }}
+          </span>
+        </div>
 
-      @if (isLoading && activeTab === 'interview') {
-      <div class="col-12">
-        <div class="loading-state">
-          <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Loading...</span>
+        @if (isClient) {
+          <app-button
+            variant="ai"
+            size="sm"
+            [label]="activeTab === 'interview' ? 'Create Interview' : 'Create Scrum Meeting'"
+            class="flex-shrink-0"
+            (clicked)="openScheduleModal()">
+            <i class="bi bi-plus-lg"></i>
+          </app-button>
+        }
+      </div>
+
+      <!-- Meetings Grid -->
+      <div class="row meetings-grid">
+
+        @if (isLoading) {
+        <div class="col-12">
+          <div class="loading-state">
+            <div class="spinner-border text-primary" role="status">
+              <span class="visually-hidden">Loading...</span>
+            </div>
           </div>
         </div>
-      </div>
-      } @else {
+        } @else {
 
-      @for (meeting of displayedMeetings; track meeting._id) {
-      <div class="col-12 col-md-6 col-xl-4 meeting-column">
-        <app-meet-card
-          [interview]="meeting"
-          [personLabel]="activeTab === 'contract' ? 'Contract Sync with' : 'Interview with'"
-          [showAiAnalysis]="isClient"
-          (join)="onJoin($event)"
-          (viewAnalysis)="onViewAnalysis($event)">
-        </app-meet-card>
-      </div>
-      } @empty {
-      <div class="col-12">
-        <div class="empty-state">
-          <i class="bi bi-calendar-x"></i>
-          <p>
-            {{ activeTab === 'contract'
-              ? 'No contract progress meetings scheduled yet.'
-              : 'No interview meetings scheduled at this time.' }}
-          </p>
+        @for (meeting of displayedMeetings; track meeting._id) {
+        <div class="col-12 col-md-6 col-xl-4 meeting-column">
+          <app-meet-card
+            [interview]="meeting"
+            [personLabel]="activeTab === 'contract' ? 'Contract Sync with' : 'Interview with'"
+            [showAiAnalysis]="isClient"
+            (join)="onJoin($event)"
+            (watchRecording)="onWatchRecording($event)"
+            (viewAnalysis)="onViewAnalysis($event)">
+          </app-meet-card>
         </div>
+        } @empty {
+        <div class="col-12">
+          <div class="empty-state">
+            <i class="bi bi-calendar-x empty-state-icon"></i>
+            <p class="mb-3">
+              {{ activeTab === 'contract'
+                ? 'No Daily Scrum or Final Kickoff meetings scheduled yet.'
+                : 'No Interview meetings scheduled at this time.' }}
+            </p>
+            @if (isClient) {
+              <app-button
+                variant="ai"
+                size="sm"
+                [label]="activeTab === 'interview' ? 'Create Your First Interview' : 'Create Your First Scrum Meeting'"
+                (clicked)="openScheduleModal()">
+                <i class="bi bi-camera-video-fill"></i>
+              </app-button>
+            }
+          </div>
+        </div>
+        }
+
+        }
+
       </div>
-      }
-
-      }
-
-    </div>
-
+    </section>
   </div>
 </div>
+
+<!-- =========================================================
+     CLIENT SCHEDULE MEETING MODAL (REACTIVE FORM)
+     ========================================================= -->
+@if (showScheduleModal) {
+<div class="meet-modal-backdrop" (click)="closeScheduleModal()">
+  <form
+    [formGroup]="meetingForm"
+    (ngSubmit)="submitScheduleMeeting()"
+    class="meet-modal-card glass-card p-4"
+    (click)="$event.stopPropagation()"
+    novalidate>
+    <div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
+      <div>
+        <h2 class="fs-5 fw-bold text-dark mb-0">
+          {{ selectedMeetingType === 'Interview' ? 'Create Interview Session' : (selectedMeetingType === 'Final Kickoff' ? 'Create Final Kickoff Meeting' : 'Create Scrum Meeting') }}
+        </h2>
+        <span class="text-muted small">Generates a unique internal Session ID automatically</span>
+      </div>
+      <button type="button" class="btn-close" (click)="closeScheduleModal()" aria-label="Close"></button>
+    </div>
+
+    <!-- Meeting Type Selector -->
+    <div class="mb-3">
+      <label class="form-label small fw-bold text-dark mb-2">
+        Meeting Type <span class="text-danger">*</span>
+      </label>
+      <div class="row g-2">
+        @for (opt of meetingTypeOptions; track opt.value) {
+        <div class="col-12 col-sm-4">
+          <button
+            type="button"
+            class="type-choice-btn w-100 h-100 p-2 rounded-3 text-start"
+            [class.active]="selectedMeetingType === opt.value"
+            (click)="setMeetingType(opt.value)">
+            <div class="d-flex align-items-center gap-1 fw-bold small">
+              <i class="bi" [ngClass]="opt.icon"></i>
+              <span>{{ opt.value }}</span>
+            </div>
+            <span class="d-block text-muted mt-1" style="font-size: 0.68rem;">{{ opt.hint }}</span>
+          </button>
+        </div>
+        }
+      </div>
+    </div>
+
+    <!-- Contract & Freelancer Selector -->
+    <div class="mb-3">
+      @if (isLoadingContracts) {
+        <label class="form-label small fw-bold text-dark mb-1">Contract &amp; Freelancer <span class="text-danger">*</span></label>
+        <div class="text-muted small py-2">
+          <span class="spinner-border spinner-border-sm me-2"></span>Loading your contracts &amp; talent...
+        </div>
+      } @else if (clientContractOptions.length === 0) {
+        <label class="form-label small fw-bold text-dark mb-1">Contract &amp; Freelancer <span class="text-danger">*</span></label>
+        <div class="alert alert-warning py-2 px-3 small mb-0">
+          No shortlisted applicants or active contract freelancers found yet. Shortlist a freelancer or send an offer first.
+        </div>
+      } @else {
+        <app-input-field
+          type="select"
+          label="Contract & Freelancer *"
+          placeholder="Select a contract & freelancer"
+          [options]="participantSelectOptions"
+          [required]="true"
+          formControlName="participantKey"
+          [validation]="isFieldInvalid('participantKey') ? 'error' : 'none'"
+          [errorMessage]="getFieldError('participantKey')">
+        </app-input-field>
+      }
+    </div>
+
+    <!-- Meeting Title -->
+    <div class="mb-3">
+      <app-input-field
+        type="text"
+        label="Meeting Title *"
+        [placeholder]="titlePlaceholder"
+        [required]="true"
+        formControlName="title"
+        [validation]="isFieldInvalid('title') ? 'error' : 'none'"
+        [errorMessage]="getFieldError('title')">
+      </app-input-field>
+    </div>
+
+    <!-- Description -->
+    <div class="mb-3">
+      <app-input-field
+        type="textarea"
+        label="Agenda / Notes"
+        placeholder="Key discussion topics or milestones to cover..."
+        formControlName="description"
+        [validation]="isFieldInvalid('description') ? 'error' : 'none'"
+        [errorMessage]="getFieldError('description')">
+      </app-input-field>
+    </div>
+
+    <!-- Date & Time -->
+    <div class="row g-2 mb-4">
+      <div class="col-6">
+        <app-input-field
+          type="date"
+          label="Date *"
+          [required]="true"
+          formControlName="date"
+          [validation]="isFieldInvalid('date') ? 'error' : 'none'"
+          [errorMessage]="getFieldError('date')">
+        </app-input-field>
+      </div>
+      <div class="col-6">
+        <app-input-field
+          type="time"
+          label="Time *"
+          [required]="true"
+          formControlName="time"
+          [validation]="isFieldInvalid('time') ? 'error' : 'none'"
+          [errorMessage]="getFieldError('time')">
+        </app-input-field>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="d-flex justify-content-end gap-2">
+      <app-button
+        type="button"
+        variant="outline-secondary"
+        size="sm"
+        label="Cancel"
+        [disabled]="isCreatingMeeting"
+        (clicked)="closeScheduleModal()">
+      </app-button>
+      <app-button
+        type="submit"
+        variant="ai"
+        size="sm"
+        [loading]="isCreatingMeeting"
+        [disabled]="isCreatingMeeting || clientContractOptions.length === 0"
+        [label]="selectedMeetingType === 'Interview' ? 'Create Interview' : (selectedMeetingType === 'Final Kickoff' ? 'Create Final Kickoff' : 'Create Scrum Meeting')">
+        <i class="bi bi-camera-video-fill"></i>
+      </app-button>
+    </div>
+  </form>
+</div>
+}
+
+<!-- =========================================================
+     SHARED RECORDING & AI SUMMARY PREVIEW MODAL (CLIENT & FREELANCER)
+     ========================================================= -->
+@if (selectedRecordingMeeting) {
+<div class="meet-modal-backdrop" (click)="closeRecordingModal()">
+  <div class="meet-modal-card meet-modal-lg glass-card p-4" (click)="$event.stopPropagation()">
+    <div class="d-flex align-items-start justify-content-between gap-3 pb-3 mb-3 border-bottom">
+      <div class="min-w-0">
+        <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+          <app-badge
+            [label]="selectedRecordingMeeting.meetingType || 'Meeting'"
+            variant="primary"
+            appearance="subtle"
+            size="small"
+            [rounded]="true">
+          </app-badge>
+          @if (selectedRecordingMeeting.sessionId) {
+            <span class="font-monospace small text-muted">#{{ selectedRecordingMeeting.sessionId }}</span>
+          }
+          @if (selectedRecordingMeeting.durationSeconds) {
+            <span class="badge bg-light text-dark border small">
+              <i class="bi bi-clock me-1"></i>{{ formatDuration(selectedRecordingMeeting.durationSeconds) }}
+            </span>
+          }
+        </div>
+        <h2 class="fs-5 fw-bold text-dark mb-0 text-truncate">{{ selectedRecordingMeeting.interview.title }}</h2>
+        <span class="text-muted small">{{ selectedRecordingMeeting.contractTitle }} · with {{ selectedRecordingMeeting.otherUser.name }}</span>
+      </div>
+      <button type="button" class="btn-close" (click)="closeRecordingModal()" aria-label="Close"></button>
+    </div>
+
+    <!-- Video Player -->
+    @if (selectedRecordingMeeting.recordingUrl || selectedRecordingMeeting.interview.recordingUrl) {
+    <div class="recording-player-wrap mb-3 rounded-4 overflow-hidden bg-dark">
+      <video
+        controls
+        playsinline
+        class="w-100 d-block"
+        style="max-height: 360px;"
+        [src]="selectedRecordingMeeting.recordingUrl || selectedRecordingMeeting.interview.recordingUrl">
+      </video>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 rounded-3 bg-light border mb-3">
+      <span class="font-monospace text-muted text-truncate small flex-grow-1">
+        {{ selectedRecordingMeeting.recordingUrl || selectedRecordingMeeting.interview.recordingUrl }}
+      </span>
+      <div class="d-flex gap-2 flex-shrink-0">
+        <app-button
+          variant="outline-secondary"
+          size="xs"
+          label="Copy URL"
+          (clicked)="copyRecordingUrl(selectedRecordingMeeting.recordingUrl || selectedRecordingMeeting.interview.recordingUrl)">
+          <i class="bi bi-clipboard"></i>
+        </app-button>
+        <a
+          [href]="selectedRecordingMeeting.recordingUrl || selectedRecordingMeeting.interview.recordingUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-sm btn-outline-primary py-1 px-2"
+          style="font-size: 0.74rem;">
+          <i class="bi bi-box-arrow-up-right me-1"></i>Open
+        </a>
+      </div>
+    </div>
+    }
+
+    <!-- AI Summary Preview -->
+    @if (selectedRecordingMeeting.aiSummary) {
+    <div class="p-3 rounded-3 border bg-white">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <span class="fw-bold text-primary small">
+          <i class="bi bi-stars me-1"></i>{{ selectedRecordingMeeting.aiSummary.headline || 'AI Meeting Summary' }}
+        </span>
+        <app-badge label="AI Notes Snapshot" variant="purple" appearance="subtle" size="small" [rounded]="true"></app-badge>
+      </div>
+      <p class="small text-secondary mb-2">{{ selectedRecordingMeeting.aiSummary.overview }}</p>
+
+      @if (selectedRecordingMeeting.aiSummary.keyPoints.length) {
+      <div class="mb-2">
+        <span class="fw-bold text-dark d-block mb-1" style="font-size: 0.75rem;">Captured Discussion Notes</span>
+        <ul class="small text-secondary mb-0 ps-3">
+          @for (pt of selectedRecordingMeeting.aiSummary.keyPoints; track pt) {
+            <li>{{ pt }}</li>
+          }
+        </ul>
+      </div>
+      }
+
+      @if (selectedRecordingMeeting.aiSummary.actionItems.length) {
+      <div>
+        <span class="fw-bold text-dark d-block mb-1" style="font-size: 0.75rem;">Next Action Items</span>
+        <ul class="small text-secondary mb-0 ps-3">
+          @for (act of selectedRecordingMeeting.aiSummary.actionItems; track act) {
+            <li>{{ act }}</li>
+          }
+        </ul>
+      </div>
+      }
+    </div>
+    }
+  </div>
+</div>
+}

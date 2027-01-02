@@ -11,5 +11,6 @@ export enum UploadSection {
   DigitalSignature = 'DIGITAL_SIGNATURE',
   Portfolio = 'PORTFOLIO',
   BlogMedia = 'BLOG_MEDIA',
-  Documents = 'DOCUMENTS'
+  Documents = 'DOCUMENTS',
+  Meetings = 'MEETINGS'
 }
