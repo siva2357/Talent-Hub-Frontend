@@ -592,3 +592,72 @@ export interface ReportAnalyzerResponseData {
   prompt_tokens: number | null;
   completion_tokens: number | null;
 }
+
+// =========================================================
+// MEETING INSIGHTS AGENT (CLIENT — VIDEO & TRANSCRIPT AI)
+// =========================================================
+
+export interface MeetingInsightsActionItem {
+  task: string;
+  owner: string;
+  priority: 'high' | 'medium' | 'low' | string;
+  due_hint: string;
+}
+
+export interface MeetingInsightsHighlight {
+  topic: string;
+  summary: string;
+  timestamp_hint: string;
+}
+
+export interface MeetingInsightsInterviewEvaluation {
+  communication_score: number;
+  technical_clarity_score: number;
+  role_fit_score: number;
+  strengths: string[];
+  concerns: string[];
+  hiring_recommendation: string;
+}
+
+export interface MeetingInsightsAiSummary {
+  headline: string;
+  overview: string;
+  key_points: string[];
+  action_items: string[];
+  sentiment: string;
+}
+
+export interface MeetingInsightsResponseData {
+  app_code: string;
+  agent: string;
+  tools_used: string[];
+  title: string;
+  subtitle: string;
+  meeting_id: string;
+  session_id: string;
+  contract_id: string;
+  contract_title: string;
+  application_id?: string | null;
+  meeting_title: string;
+  meeting_type: string;
+  participants: string[];
+  source_mode: string;
+  media_url?: string | null;
+  media_mime_type?: string | null;
+  media_size_bytes?: number | null;
+  duration_seconds: number;
+  estimated_duration_minutes: number;
+  headline: string;
+  executive_summary: string;
+  sentiment: string;
+  sentiment_score: number;
+  meeting_outcome: string;
+  key_decisions: string[];
+  action_items: MeetingInsightsActionItem[];
+  discussion_highlights: MeetingInsightsHighlight[];
+  key_takeaways: string[];
+  interview_evaluation?: MeetingInsightsInterviewEvaluation | null;
+  ai_summary?: MeetingInsightsAiSummary | null;
+  ai_generated: boolean;
+  model: string;
+}

@@ -34,10 +34,15 @@ export class MeetCard {
   @Output()
   viewAnalysis = new EventEmitter<MeetCardData>();
 
+  @Output()
+  watchRecording = new EventEmitter<MeetCardData>();
+
   get statusVariant(): 'success' | 'primary' | 'info' | 'danger' | 'warning' | 'secondary' {
     switch (this.interview?.interview?.status?.toLowerCase()) {
       case 'completed':
         return 'success';
+      case 'live':
+        return 'danger';
       case 'upcoming':
         return 'primary';
       case 'scheduled':
@@ -49,6 +54,29 @@ export class MeetCard {
       default:
         return 'secondary';
     }
+  }
+
+  get meetingTypeLabel(): string {
+    return this.interview?.meetingType || this.interview?.interview?.meetingType || 'Interview';
+  }
+
+  get meetingTypeVariant(): 'primary' | 'purple' | 'info' {
+    const t = this.meetingTypeLabel.toLowerCase();
+    if (t === 'daily scrum') return 'info';
+    if (t === 'final kickoff') return 'purple';
+    return 'primary';
+  }
+
+  get sessionId(): string {
+    return this.interview?.sessionId || this.interview?.interview?.sessionId || '';
+  }
+
+  get recordingUrl(): string {
+    return this.interview?.recordingUrl || this.interview?.interview?.recordingUrl || '';
+  }
+
+  get hasRecording(): boolean {
+    return !!this.recordingUrl;
   }
 
   get isCompleted(): boolean {
@@ -124,6 +152,10 @@ export class MeetCard {
 
   onViewAnalysis(): void {
     this.viewAnalysis.emit(this.interview);
+  }
+
+  onWatchRecording(): void {
+    this.watchRecording.emit(this.interview);
   }
 
 }
