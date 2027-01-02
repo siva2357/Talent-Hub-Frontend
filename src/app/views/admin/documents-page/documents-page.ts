@@ -5,6 +5,8 @@ import { FileUpload } from '../../../library/shared/components/file-upload/file-
 import { Button } from '../../../library/ui/components/button/button';
 import { Badge } from '../../../library/ui/components/badge/badge';
 import { FileService, RagDocumentItem, RagFaqRole } from '../../../core/services/file.service';
+import { MeetingService } from '../../../core/services/meeting.service';
+import { MeetCardData } from '../../../core/models/meet.model';
 import { UploadBucket, UploadSection } from '../../../core/enums/upload.enum';
 import { ToastService } from '../../../core/services/ui/toast.service';
 
@@ -24,7 +26,13 @@ interface RoleOption {
 })
 export class DocumentsPage implements OnInit {
   private fileService = inject(FileService);
+  private meetingService = inject(MeetingService);
   private toastService = inject(ToastService);
+
+  activeSection: 'faq' | 'meetings' = 'faq';
+  meetingRecordings: MeetCardData[] = [];
+  isLoadingRecordings = false;
+  selectedAdminRecording: MeetCardData | null = null;
 
   readonly roleOptions: RoleOption[] = [
     {
@@ -57,6 +65,41 @@ export class DocumentsPage implements OnInit {
 
   ngOnInit(): void {
     this.loadDocuments();
+    this.loadMeetingRecordings();
+  }
+
+  loadMeetingRecordings(): void {
+    this.isLoadingRecordings = true;
+    this.meetingService.getMyMeetings().subscribe({
+      next: (res) => {
+        this.isLoadingRecordings = false;
+        const all = res.success && Array.isArray(res.meetings) ? res.meetings : [];
+        this.meetingRecordings = all;
+      },
+      error: (err) => {
+        this.isLoadingRecordings = false;
+        console.error('Failed to load admin meeting recordings:', err);
+      }
+    });
+  }
+
+  get recordedMeetingsCount(): number {
+    return this.meetingRecordings.filter(m => !!(m.recordingUrl || m.interview?.recordingUrl)).length;
+  }
+
+  openAdminRecording(meeting: MeetCardData): void {
+    this.selectedAdminRecording = meeting;
+  }
+
+  closeAdminRecording(): void {
+    this.selectedAdminRecording = null;
+  }
+
+  formatDuration(seconds?: number): string {
+    const total = Number(seconds) || 0;
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }
 
   get existingDocForSelectedRole(): RagDocumentItem | undefined {

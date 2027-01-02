@@ -13,7 +13,7 @@
 
   <!-- Main Content -->
   <div class="position-relative z-1 mx-auto w-100" style="max-width: 1360px;">
-    <!-- Top Bar: Back Link + Mode Switcher + Regenerate -->
+    <!-- Top Bar: Back Link + Session ID + Re-analyze -->
     <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3 mb-4">
       <a routerLink="/meet-page"
         class="btn btn-sm btn-white border shadow-sm rounded-pill px-3 py-2 d-inline-flex align-items-center gap-2 header-back-btn text-dark text-decoration-none">
@@ -22,33 +22,61 @@
       </a>
 
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <!-- Dual Mode Switcher -->
-        <div class="mode-switcher p-1 rounded-3 bg-white border shadow-sm d-inline-flex align-items-center gap-1">
-          <button type="button" class="mode-tab-btn" [class.active]="activeMode === 'interview'"
-            (click)="switchMode('interview')">
-            <i class="bi bi-person-video2"></i>
-            <span>Interview Mode</span>
-          </button>
-          <button type="button" class="mode-tab-btn" [class.active]="activeMode === 'contract-progress'"
-            (click)="switchMode('contract-progress')">
-            <i class="bi bi-kanban"></i>
-            <span>Contract Progress Mode</span>
-          </button>
-        </div>
+        @if (sessionId) {
+        <span class="badge bg-white text-dark border shadow-sm rounded-pill px-3 py-2 font-monospace" style="font-size: 0.76rem;">
+          <i class="bi bi-hash text-primary me-1"></i>{{ sessionId }}
+        </span>
+        }
 
         <app-button variant="ai" size="sm"
-          [label]="isRegenerating ? 'Analyzing...' : 'Regenerate AI Report'"
-          [loading]="isRegenerating"
-          [disabled]="isRegenerating"
-          (clicked)="regenerateReport()">
-          @if (isRegenerating) {
-          <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-          } @else {
+          [label]="isLoading ? 'Analyzing Video...' : 'Refresh AI Insights'"
+          [loading]="isLoading"
+          [disabled]="isLoading"
+          (clicked)="fetchMeetingInsights()">
+          @if (!isLoading) {
           <i class="bi bi-stars"></i>
           }
         </app-button>
       </div>
     </div>
+
+    <!-- Loading State -->
+    @if (isLoading && !insights) {
+    <div class="glass-card rounded-4 p-5 bg-white border text-center">
+      <div class="ai-hero-badge mx-auto mb-3">
+        <span class="spinner-border spinner-border-sm text-white" role="status"></span>
+      </div>
+      <h2 class="fs-5 fw-bold text-dark mb-1">Analyzing Meeting Recording with Gemini AI...</h2>
+      <p class="text-muted small mb-0">
+        Inspecting session <code class="text-primary">{{ sessionId }}</code> video, audio &amp; notes to generate summary, highlights, and action items.
+      </p>
+    </div>
+    }
+
+    <!-- Error State -->
+    @else if (errorMessage && !insights) {
+    <div class="glass-card rounded-4 p-4 p-md-5 bg-white border text-center">
+      <i class="bi bi-exclamation-triangle-fill text-warning fs-1 d-block mb-3"></i>
+      <h2 class="fs-5 fw-bold text-dark mb-2">Unable to Generate AI Meeting Insights</h2>
+      <p class="text-muted small mb-4 mx-auto" style="max-width: 540px;">{{ errorMessage }}</p>
+      <div class="d-flex justify-content-center gap-2 flex-wrap">
+        <app-button variant="outline-secondary" size="sm" label="Back to Meetings" route="/meet-page"></app-button>
+        <app-button variant="ai" size="sm" label="Try Again" (clicked)="fetchMeetingInsights()">
+          <i class="bi bi-arrow-clockwise"></i>
+        </app-button>
+      </div>
+    </div>
+    }
+
+    <!-- Live AI Report Content -->
+    @else if (insights) {
+
+    @if (errorMessage) {
+    <div class="alert alert-warning rounded-4 mb-4 small d-flex align-items-center gap-2">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      <span>{{ errorMessage }}</span>
+    </div>
+    }
 
     <!-- Hero Summary Card -->
     <div class="glass-card rounded-4 p-3 p-md-4 bg-white border mb-4">
@@ -59,19 +87,29 @@
           </div>
           <div class="min-w-0">
             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-              <span class="ai-mode-pill">{{ currentReport.badgeText }}</span>
-              <app-badge [label]="currentReport.verdictLabel" [variant]="currentReport.verdictVariant"
-                appearance="subtle" [rounded]="true" size="small"></app-badge>
+              <span class="ai-mode-pill text-capitalize">{{ insights.meeting_type }} · {{ insights.title }}</span>
+              <app-badge
+                [label]="insights.meeting_outcome"
+                [variant]="outcomeBadgeVariant"
+                appearance="subtle"
+                [rounded]="true"
+                size="small">
+              </app-badge>
+              @if (insights.source_mode === 'video_url') {
+              <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill" style="font-size: 0.68rem;">
+                <i class="bi bi-camera-video-fill me-1"></i>Video Analyzed
+              </span>
+              }
             </div>
-            <h1 class="fw-bold fs-4 text-dark mb-1 text-truncate">{{ currentReport.meetingTitle }}</h1>
+            <h1 class="fw-bold fs-4 text-dark mb-1">{{ insights.headline || insights.meeting_title }}</h1>
             <div class="d-flex flex-wrap align-items-center gap-2 gap-md-3 text-muted" style="font-size: 0.82rem;">
-              <span><i class="bi bi-briefcase me-1"></i><strong class="text-dark">{{ currentReport.contractTitle }}</strong></span>
+              <span><i class="bi bi-briefcase me-1"></i><strong class="text-dark">{{ insights.contract_title || fallbackContractTitle }}</strong></span>
+              @if (insights.participants.length) {
               <span class="d-none d-sm-inline">•</span>
-              <span><i class="bi bi-person me-1"></i>{{ currentReport.participantName }} ({{ currentReport.participantRole }})</span>
+              <span><i class="bi bi-people me-1"></i>{{ insights.participants.join(' · ') }}</span>
+              }
               <span class="d-none d-sm-inline">•</span>
-              <span><i class="bi bi-calendar3 me-1"></i>{{ currentReport.meetingDate }}</span>
-              <span class="d-none d-sm-inline">•</span>
-              <span><i class="bi bi-clock me-1"></i>{{ currentReport.duration }}</span>
+              <span><i class="bi bi-clock me-1"></i>{{ formatDuration(insights.duration_seconds) }}</span>
             </div>
           </div>
         </div>
@@ -79,7 +117,7 @@
 
       <!-- KPI Stat Row -->
       <div class="row g-3">
-        @for (stat of currentReport.stats; track stat.title) {
+        @for (stat of kpiStats; track stat.title) {
         <div class="col-12 col-sm-6 col-lg-3">
           <app-stat-card [stat]="stat"></app-stat-card>
         </div>
@@ -87,46 +125,56 @@
       </div>
     </div>
 
-    <!-- Main Report Grid: Left (col-8) Notes & Deep Analysis | Right (col-4) Action Items & Analytics -->
+    <!-- Main Report Grid -->
     <div class="row g-4 align-items-start">
       <!-- Left Column (col-8) -->
       <div class="col-12 col-lg-8 d-flex flex-column gap-4">
+
         <!-- Executive AI Summary -->
         <div class="glass-card rounded-4 p-3 p-md-4 bg-white border">
-          <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom border-light">
-            <i class="bi bi-cpu ai-accent-text fs-5"></i>
-            <h2 class="fs-6 fw-bold text-dark mb-0">AI Executive Summary</h2>
+          <div class="d-flex align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom border-light">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-cpu ai-accent-text fs-5"></i>
+              <h2 class="fs-6 fw-bold text-dark mb-0">AI Executive Summary</h2>
+            </div>
+            @if (insights.model) {
+            <span class="text-muted font-monospace" style="font-size: 0.7rem;">{{ insights.model }}</span>
+            }
           </div>
           <div class="ai-summary-box p-3 rounded-3">
             <p class="text-secondary mb-0" style="font-size: 0.88rem; line-height: 1.65;">
-              {{ currentReport.executiveSummary }}
+              {{ insights.executive_summary }}
             </p>
           </div>
         </div>
 
-        <!-- Mode-Specific Deep Analysis -->
-        @if (activeMode === 'interview') {
-        <!-- INTERVIEW MODE: Competency Scorecard + Strengths & Follow-Ups -->
+        <!-- Interview Evaluation Scorecard (when interview_evaluation is returned) -->
+        @if (insights.interview_evaluation) {
         <div class="glass-card rounded-4 p-3 p-md-4 bg-white border">
-          <div class="d-flex align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom border-light">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom border-light">
             <div class="d-flex align-items-center gap-2">
               <i class="bi bi-bar-chart-line ai-accent-text fs-5"></i>
-              <h2 class="fs-6 fw-bold text-dark mb-0">Candidate Evaluation Scorecard</h2>
+              <h2 class="fs-6 fw-bold text-dark mb-0">Interview Evaluation Scorecard</h2>
             </div>
-            <span class="text-muted small">AI Transcript Assessment</span>
+            <app-badge
+              [label]="insights.interview_evaluation.hiring_recommendation"
+              [variant]="hiringRecBadgeVariant"
+              appearance="subtle"
+              [rounded]="true"
+              size="small">
+            </app-badge>
           </div>
 
           <div class="d-flex flex-column gap-3 mb-4">
-            @for (comp of currentReport.competencies; track comp.label) {
+            @for (row of interviewScoreRows; track row.label) {
             <div class="score-row p-3 rounded-3">
               <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="fw-semibold text-dark small">{{ comp.label }}</span>
-                <span class="fw-bold ai-accent-text small">{{ comp.score }}%</span>
+                <span class="fw-semibold text-dark small">{{ row.label }}</span>
+                <span class="fw-bold ai-accent-text small">{{ row.score }}%</span>
               </div>
-              <div class="score-bar-track mb-2">
-                <div class="score-bar-fill" [style.width.%]="comp.score"></div>
+              <div class="score-bar-track">
+                <div class="score-bar-fill" [style.width.%]="row.score"></div>
               </div>
-              <p class="text-muted mb-0" style="font-size: 0.78rem;">{{ comp.note }}</p>
             </div>
             }
           </div>
@@ -135,118 +183,143 @@
             <div class="col-12 col-md-6">
               <div class="insight-box insight-success p-3 rounded-3 h-100">
                 <h3 class="fs-6 fw-bold text-dark mb-2 d-flex align-items-center gap-2">
-                  <i class="bi bi-check-circle-fill text-success"></i> Key Strengths
+                  <i class="bi bi-check-circle-fill text-success"></i> Strengths
                 </h3>
+                @if (insights.interview_evaluation.strengths.length) {
                 <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
-                  @for (s of currentReport.strengths; track s) {
+                  @for (s of insights.interview_evaluation.strengths; track s) {
                   <li class="d-flex align-items-start gap-2 small text-secondary">
                     <i class="bi bi-dot text-success fs-5 lh-1"></i>
                     <span>{{ s }}</span>
                   </li>
                   }
                 </ul>
+                } @else {
+                <p class="small text-muted mb-0">No specific strengths identified in this recording.</p>
+                }
               </div>
             </div>
 
             <div class="col-12 col-md-6">
               <div class="insight-box insight-warning p-3 rounded-3 h-100">
                 <h3 class="fs-6 fw-bold text-dark mb-2 d-flex align-items-center gap-2">
-                  <i class="bi bi-question-circle-fill text-warning"></i> Recommended Follow-Ups
+                  <i class="bi bi-exclamation-circle-fill text-warning"></i> Concerns &amp; Gaps
                 </h3>
+                @if (insights.interview_evaluation.concerns.length) {
                 <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
-                  @for (q of currentReport.followUpQuestions; track q) {
+                  @for (c of insights.interview_evaluation.concerns; track c) {
                   <li class="d-flex align-items-start gap-2 small text-secondary">
                     <i class="bi bi-dot text-warning fs-5 lh-1"></i>
-                    <span>{{ q }}</span>
+                    <span>{{ c }}</span>
                   </li>
                   }
                 </ul>
+                } @else {
+                <p class="small text-muted mb-0">No major concerns flagged.</p>
+                }
               </div>
-            </div>
-          </div>
-        </div>
-        } @else {
-        <!-- CONTRACT PROGRESS MODE: Decisions Logged & Risks/Blockers -->
-        <div class="glass-card rounded-4 p-3 p-md-4 bg-white border">
-          <div class="d-flex align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom border-light">
-            <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-clipboard2-check ai-accent-text fs-5"></i>
-              <h2 class="fs-6 fw-bold text-dark mb-0">Decisions &amp; Milestone Blockers</h2>
-            </div>
-            <span class="text-muted small">Contract Sync Insights</span>
-          </div>
-
-          <div class="mb-4">
-            <h3 class="text-uppercase fw-semibold text-muted mb-2" style="font-size: 0.72rem; letter-spacing: 0.5px;">
-              Key Decisions Agreed
-            </h3>
-            <div class="d-flex flex-column gap-2">
-              @for (dec of currentReport.decisions; track dec) {
-              <div class="d-flex align-items-start gap-2 p-2 px-3 rounded-3 bg-light border border-light">
-                <i class="bi bi-check-circle-fill text-success mt-1 flex-shrink-0" style="font-size: 0.85rem;"></i>
-                <span class="small text-dark">{{ dec }}</span>
-              </div>
-              }
-            </div>
-          </div>
-
-          <div>
-            <h3 class="text-uppercase fw-semibold text-muted mb-2" style="font-size: 0.72rem; letter-spacing: 0.5px;">
-              Risks &amp; Blockers Flagged
-            </h3>
-            <div class="d-flex flex-column gap-2">
-              @for (risk of currentReport.risks; track risk.title) {
-              <div class="risk-card p-3 rounded-3">
-                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                  <span class="fw-semibold text-dark small">{{ risk.title }}</span>
-                  <app-badge [label]="risk.severity + ' Risk'" [variant]="getPriorityBadgeVariant(risk.severity)"
-                    appearance="subtle" [rounded]="true" size="small"></app-badge>
-                </div>
-                <p class="text-muted mb-0" style="font-size: 0.78rem;">
-                  <strong class="text-dark">Mitigation:</strong> {{ risk.mitigation }}
-                </p>
-              </div>
-              }
             </div>
           </div>
         </div>
         }
 
-        <!-- Structured AI Notes Taken -->
+        <!-- Discussion Highlights -->
         <div class="glass-card rounded-4 p-3 p-md-4 bg-white border">
           <div class="d-flex align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom border-light">
             <div class="d-flex align-items-center gap-2">
               <i class="bi bi-journal-text ai-accent-text fs-5"></i>
-              <h2 class="fs-6 fw-bold text-dark mb-0">AI Meeting Notes &amp; Chapters</h2>
+              <h2 class="fs-6 fw-bold text-dark mb-0">Discussion Highlights</h2>
             </div>
-            <span class="text-muted small">{{ currentReport.notes.length }} sections captured</span>
+            <span class="text-muted small">{{ insights.discussion_highlights.length }} highlight(s)</span>
           </div>
 
+          @if (insights.discussion_highlights.length) {
           <div class="d-flex flex-column gap-3">
-            @for (chapter of currentReport.notes; track chapter.timestamp) {
+            @for (hl of insights.discussion_highlights; track $index) {
             <div class="note-chapter p-3 rounded-3">
-              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                <div class="d-flex align-items-center gap-2">
-                  <span class="timestamp-pill">{{ chapter.timestamp }}</span>
-                  <h3 class="fs-6 fw-bold text-dark mb-0">{{ chapter.topic }}</h3>
-                </div>
-                <span class="text-muted" style="font-size: 0.75rem;">
-                  <i class="bi bi-mic me-1"></i>{{ chapter.speaker }}
-                </span>
-              </div>
-              <ul class="mb-0 ps-3 d-flex flex-column gap-1 text-secondary small" style="line-height: 1.55;">
-                @for (point of chapter.points; track point) {
-                <li>{{ point }}</li>
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                @if (hl.timestamp_hint) {
+                <span class="timestamp-pill">{{ hl.timestamp_hint }}</span>
                 }
-              </ul>
+                <h3 class="fs-6 fw-bold text-dark mb-0">{{ hl.topic }}</h3>
+              </div>
+              <p class="mb-0 text-secondary small" style="line-height: 1.55;">{{ hl.summary }}</p>
             </div>
             }
+          </div>
+          } @else {
+          <p class="small text-muted mb-0">No timestamped discussion highlights captured.</p>
+          }
+        </div>
+
+        <!-- Key Takeaways & Decisions -->
+        <div class="glass-card rounded-4 p-3 p-md-4 bg-white border">
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <h2 class="fs-6 fw-bold text-dark mb-2 d-flex align-items-center gap-2">
+                <i class="bi bi-lightbulb ai-accent-text"></i> Key Takeaways
+              </h2>
+              @if (insights.key_takeaways.length) {
+              <ul class="mb-0 ps-3 d-flex flex-column gap-2 text-secondary small">
+                @for (item of insights.key_takeaways; track $index) {
+                <li>{{ item }}</li>
+                }
+              </ul>
+              } @else {
+              <p class="small text-muted mb-0">No takeaways logged yet.</p>
+              }
+            </div>
+
+            <div class="col-12 col-md-6">
+              <h2 class="fs-6 fw-bold text-dark mb-2 d-flex align-items-center gap-2">
+                <i class="bi bi-clipboard2-check text-success"></i> Key Decisions
+              </h2>
+              @if (insights.key_decisions.length) {
+              <ul class="mb-0 ps-3 d-flex flex-column gap-2 text-secondary small">
+                @for (dec of insights.key_decisions; track $index) {
+                <li>{{ dec }}</li>
+                }
+              </ul>
+              } @else {
+              <p class="small text-muted mb-0">No formal decisions were recorded in this session.</p>
+              }
+            </div>
           </div>
         </div>
       </div>
 
       <!-- Right Column (col-4) -->
       <div class="col-12 col-lg-4 d-flex flex-column gap-4">
+
+        <!-- Recorded Video Playback Card -->
+        @if (insights.media_url) {
+        <div class="glass-card rounded-4 p-3 p-md-4 bg-white border">
+          <div class="d-flex align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom border-light">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-camera-video-fill ai-accent-text"></i>
+              <h2 class="fs-6 fw-bold text-dark mb-0">Analyzed Recording</h2>
+            </div>
+            @if (insights.media_size_bytes) {
+            <span class="text-muted small">{{ formatFileSize(insights.media_size_bytes) }}</span>
+            }
+          </div>
+
+          <div class="rounded-3 overflow-hidden bg-dark mb-3">
+            <video controls playsinline class="w-100 d-block" style="max-height: 220px;" [src]="insights.media_url"></video>
+          </div>
+
+          <div class="d-flex align-items-center justify-content-between gap-2">
+            <app-button variant="outline-secondary" size="xs" label="Copy Video URL" (clicked)="copyMediaUrl()">
+              <i class="bi bi-clipboard"></i>
+            </app-button>
+            <a [href]="insights.media_url" target="_blank" rel="noopener noreferrer"
+              class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size: 0.74rem;">
+              <i class="bi bi-box-arrow-up-right me-1"></i>Open
+            </a>
+          </div>
+        </div>
+        }
+
         <!-- Action Items Card -->
         <div class="glass-card rounded-4 p-3 p-md-4 bg-white border">
           <div class="d-flex align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom border-light">
@@ -254,13 +327,13 @@
               <i class="bi bi-check2-square ai-accent-text fs-5"></i>
               <h2 class="fs-6 fw-bold text-dark mb-0">AI Action Items</h2>
             </div>
-            <span class="text-muted small">{{ currentReport.actionItems.length }} tasks</span>
+            <span class="text-muted small">{{ actionItems.length }} task(s)</span>
           </div>
 
+          @if (actionItems.length) {
           <div class="d-flex flex-column gap-2">
-            @for (item of currentReport.actionItems; track item.id) {
-            <div class="action-item-card p-2 px-3 rounded-3" [class.is-done]="item.completed"
-              (click)="toggleActionItem(item)">
+            @for (item of actionItems; track $index) {
+            <div class="action-item-card p-2 px-3 rounded-3" [class.is-done]="item.completed" (click)="toggleActionItem(item)">
               <div class="d-flex align-items-start gap-2">
                 <i class="bi mt-1 flex-shrink-0"
                   [ngClass]="item.completed ? 'bi-check-circle-fill text-success' : 'bi-circle text-muted'"></i>
@@ -269,8 +342,8 @@
                     {{ item.task }}
                   </p>
                   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2" style="font-size: 0.72rem;">
-                    <span class="text-muted">Owner: <strong class="text-dark">{{ item.owner }}</strong> · {{ item.due }}</span>
-                    <app-badge [label]="item.priority" [variant]="getPriorityBadgeVariant(item.priority)"
+                    <span class="text-muted">Owner: <strong class="text-dark">{{ item.owner }}</strong> · {{ item.due_hint }}</span>
+                    <app-badge [label]="item.priority | titlecase" [variant]="getPriorityBadgeVariant(item.priority)"
                       appearance="subtle" [rounded]="true" size="small"></app-badge>
                   </div>
                 </div>
@@ -278,51 +351,46 @@
             </div>
             }
           </div>
+          } @else {
+          <p class="small text-muted mb-0">No follow-up action items identified.</p>
+          }
         </div>
 
-        <!-- Talk-Time & Sentiment Analytics -->
+        <!-- Sentiment Tile -->
         <div class="glass-card rounded-4 p-3 p-md-4 bg-white border">
           <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom border-light">
             <i class="bi bi-soundwave ai-accent-text fs-5"></i>
-            <h2 class="fs-6 fw-bold text-dark mb-0">Conversation Analytics</h2>
-          </div>
-
-          <div class="mb-3">
-            <div class="d-flex justify-content-between small mb-1">
-              <span class="fw-semibold text-dark">Client ({{ currentReport.clientTalkPercent }}%)</span>
-              <span class="fw-semibold ai-accent-text">Freelancer ({{ currentReport.freelancerTalkPercent }}%)</span>
-            </div>
-            <div class="talk-split-bar">
-              <div class="talk-client" [style.width.%]="currentReport.clientTalkPercent"></div>
-              <div class="talk-freelancer" [style.width.%]="currentReport.freelancerTalkPercent"></div>
-            </div>
+            <h2 class="fs-6 fw-bold text-dark mb-0">Conversation Tone</h2>
           </div>
 
           <div class="sentiment-tile p-3 rounded-3 d-flex align-items-center justify-content-between">
             <div>
-              <span class="d-block text-uppercase fw-semibold text-muted" style="font-size: 0.68rem;">Overall Tone</span>
-              <span class="fw-bold text-dark small">{{ currentReport.sentimentLabel }}</span>
+              <span class="d-block text-uppercase fw-semibold text-muted" style="font-size: 0.68rem;">Overall Sentiment</span>
+              <span class="fw-bold text-dark small">{{ insights.sentiment }}</span>
             </div>
-            <span class="sentiment-score">{{ currentReport.sentimentScore }}%</span>
+            <span class="sentiment-score">{{ insights.sentiment_score }}%</span>
           </div>
         </div>
 
-        <!-- AI Next Step CTA -->
+        <!-- Next Step CTA -->
         <div class="glass-card ai-next-card rounded-4 p-3 p-md-4 border">
           <div class="d-flex align-items-center gap-2 mb-2">
             <i class="bi bi-lightbulb-fill text-warning fs-5"></i>
-            <h2 class="fs-6 fw-bold text-dark mb-0">{{ currentReport.nextStepTitle }}</h2>
+            <h2 class="fs-6 fw-bold text-dark mb-0">Next Recommended Step</h2>
           </div>
           <p class="text-secondary small mb-3" style="line-height: 1.55;">
-            {{ currentReport.nextStepText }}
+            {{ insights.interview_evaluation?.hiring_recommendation
+              ? ('AI Hiring Recommendation: ' + insights.interview_evaluation?.hiring_recommendation + '. Review candidates or schedule a follow-up session.')
+              : 'Review action items with your freelancer and track contract deliverables.' }}
           </p>
           <app-button variant="ai" size="sm" [block]="true"
-            [label]="activeMode === 'interview' ? 'Go to Manage Contracts' : 'Track Contract Progress'"
-            route="/manage-contract">
+            [label]="isInterviewMeeting ? 'View Contract Applicants' : 'Go to Manage Contracts'"
+            [route]="insights.contract_id && isInterviewMeeting ? ('/applicants/' + insights.contract_id) : '/manage-contract'">
             <i class="bi bi-arrow-right"></i>
           </app-button>
         </div>
       </div>
     </div>
+    }
   </div>
 </div>

@@ -365,64 +365,57 @@
             }
           }
 
-          <!-- STEP 5: Interview Scheduled & Scheduling Action -->
+          <!-- STEP 5: Interview Scheduled (Stage Display Only — Scheduled from Meetings Page) -->
           @if (step.id === 5) {
             <!-- Display existing interview info -->
-            @if (applicationDetails?.interview?.date) {
+            @if (applicationDetails?.interview?.date || applicationDetails?.interview?.sessionId) {
             <div class="bg-light p-3 rounded-3 border mt-2" style="max-width: 640px;">
               <div class="row g-2 align-items-center">
                 <div class="col-12 col-sm-7">
-                  <span class="text-muted small d-block">Scheduled For:</span>
+                  <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                    <span class="text-muted small">Scheduled Interview:</span>
+                    @if (applicationDetails.interview.sessionId) {
+                      <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 font-monospace" style="font-size: 0.68rem;">
+                        #{{ applicationDetails.interview.sessionId }}
+                      </span>
+                    }
+                  </div>
+                  @if (applicationDetails.interview.title) {
+                    <div class="fw-semibold text-dark small mb-0.5">{{ applicationDetails.interview.title }}</div>
+                  }
                   <span class="fw-semibold text-dark small">
                     <i class="bi bi-calendar-event text-primary me-1"></i>
                     {{ applicationDetails.interview.date | date:'mediumDate' }}
                     @if (applicationDetails.interview.time) { at {{ applicationDetails.interview.time }} }
                   </span>
                 </div>
-                @if (applicationDetails.interview.link) {
-                <div class="col-12 col-sm-5 text-sm-end">
-                  <a [href]="applicationDetails.interview.link" target="_blank"
-                    class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1">
-                    <i class="bi bi-box-arrow-up-right me-1"></i> Open Meeting Link
-                  </a>
+                <div class="col-12 col-sm-5 text-sm-end d-flex flex-wrap justify-content-sm-end gap-2">
+                  @if (applicationDetails.interview.status !== 'completed' && (applicationDetails.interview.sessionId || applicationDetails.interview.link)) {
+                    <app-button variant="primary" size="sm" label="Join Meeting" (clicked)="openInterviewRoom()">
+                      <i class="bi bi-camera-video-fill"></i>
+                    </app-button>
+                  }
+                  @if (applicationDetails.interview.recordingUrl) {
+                    <a [href]="applicationDetails.interview.recordingUrl" target="_blank" rel="noopener noreferrer"
+                      class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1">
+                      <i class="bi bi-play-circle-fill me-1"></i> Recording
+                    </a>
+                  }
                 </div>
-                }
               </div>
             </div>
             }
 
-            <!-- Action: Schedule Interview (when assessment passed) -->
-            @if (applicationDetails?.applicationStatus === 'assessment completed' && applicationDetails?.assessment?.status === 'passed') {
-            <div class="mt-2 pt-2 border-top">
-              @if (!showInterviewForm) {
-              <app-button variant="primary" size="sm" (clicked)="showInterviewForm = true">
-                <i class="bi bi-calendar-event text-white me-1.5"></i> <span class="text-white">Schedule Interview</span>
+            <!-- Info notice when assessment passed: create interview from Meetings page -->
+            @if (applicationDetails?.applicationStatus === 'assessment completed' && applicationDetails?.assessment?.status === 'passed' && !applicationDetails?.interview?.sessionId) {
+            <div class="alert alert-light border py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2 rounded-3 mt-2 mb-0 small" style="max-width: 640px;">
+              <span class="text-secondary">
+                <i class="bi bi-camera-video text-primary me-1.5"></i>
+                Create &amp; manage this candidate's interview session from <strong>Your Meetings</strong>.
+              </span>
+              <app-button variant="outline-primary" size="xs" label="Go to Meetings" (clicked)="goToMeetingsPage()">
+                <i class="bi bi-arrow-right"></i>
               </app-button>
-              } @else {
-              <div class="card border bg-light p-3 rounded-3 shadow-sm mt-2" style="max-width: 580px;">
-                <h6 class="fw-bold mb-2.5 text-dark small">
-                  <i class="bi bi-calendar-plus text-primary me-1.5"></i> Schedule Interview Round
-                </h6>
-                <div class="row g-2 mb-2">
-                  <div class="col-12 col-sm-6">
-                    <app-input-field type="date" label="Interview Date" [(value)]="interviewDetails.date"></app-input-field>
-                  </div>
-                  <div class="col-12 col-sm-6">
-                    <app-input-field type="time" label="Interview Time" [(value)]="interviewDetails.time"></app-input-field>
-                  </div>
-                </div>
-                <div class="mb-2">
-                  <app-input-field type="text" label="Meeting Link" placeholder="https://meet.google.com/... or Zoom link"
-                    [(value)]="interviewDetails.link"></app-input-field>
-                </div>
-                <div class="d-flex gap-2 justify-content-end mt-2">
-                  <app-button variant="outline-secondary" size="sm" label="Cancel"
-                    (clicked)="showInterviewForm = false"></app-button>
-                  <app-button variant="primary" size="sm" label="Confirm Schedule"
-                    (clicked)="scheduleInterview()"></app-button>
-                </div>
-              </div>
-              }
             </div>
             }
 

@@ -1,6 +1,7 @@
 import { Component, Input, Output, EventEmitter, OnChanges, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { ApplicationService } from '../../../core/services/application.service';
 import { Button } from '../../../library/ui/components/button/button';
 import { InputField } from '../../../library/ui/components/input-field/input-field';
@@ -204,13 +205,6 @@ export class RecruitmentWorkflow implements OnChanges {
     { label: 'Fail (Reject Candidate)', value: 'failed' }
   ];
 
-  showInterviewForm = false;
-  interviewDetails = {
-    date: '',
-    time: '',
-    link: ''
-  };
-
   showInterviewEvaluationForm = false;
   interviewResult = {
     feedback: '',
@@ -223,7 +217,8 @@ export class RecruitmentWorkflow implements OnChanges {
   ];
 
   constructor(
-    private applicationService: ApplicationService
+    private applicationService: ApplicationService,
+    private router: Router
   ) { }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -393,20 +388,36 @@ export class RecruitmentWorkflow implements OnChanges {
     });
   }
 
-  scheduleInterview(): void {
-    if (!this.interviewDetails.date || !this.interviewDetails.time) {
-      alert('Please select date and time');
-      return;
+  private dismissBootstrapWorkflowModal(): void {
+    const modalEl = document.getElementById('recruitmentWorkflowModal');
+    const closeBtn = modalEl?.querySelector('[data-bs-dismiss="modal"]') as HTMLElement | null;
+    if (closeBtn) {
+      closeBtn.click();
     }
+    this.close.emit();
+  }
 
-    this.applicationService.scheduleInterview(this.applicationId, this.interviewDetails).subscribe({
-      next: (res) => {
-        if (res.success) {
-          this.showInterviewForm = false;
-          this.fetchApplicationDetails();
-        }
-      },
-      error: (err) => console.error('Error scheduling interview:', err)
+  goToMeetingsPage(): void {
+    this.dismissBootstrapWorkflowModal();
+    this.router.navigate(['/meet-page'], { queryParams: { tab: 'interview' } });
+  }
+
+  openInterviewRoom(): void {
+    const sessionId =
+      this.applicationDetails?.interview?.sessionId ||
+      this.applicationDetails?._id ||
+      this.applicationId;
+    this.dismissBootstrapWorkflowModal();
+    this.router.navigate(['/meeting-page', sessionId], {
+      queryParams: {
+        mode: 'interview',
+        meetingType: 'Interview',
+        title: this.contractDetails?.title || '',
+        meetingTitle: this.applicationDetails?.interview?.title || 'Candidate Interview',
+        participant: this.freelancer?.fullName || '',
+        date: this.applicationDetails?.interview?.date || '',
+        time: this.applicationDetails?.interview?.time || ''
+      }
     });
   }
 
