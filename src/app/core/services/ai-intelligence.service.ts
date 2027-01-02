@@ -42,13 +42,10 @@ export class AiIntelligenceService {
   private tokenService = inject(TokenService);
   private ngZone = inject(NgZone);
 
-  private readonly envConfig = environment as {
-    aiIntelligenceUrl?: string;
-    appCode?: string;
-  };
-  private readonly baseUrl = (this.envConfig.aiIntelligenceUrl || 'http://localhost:8000').replace(/\/+$/, '');
+  private readonly baseUrl = ((environment as { aiIntelligenceUrl?: string }).aiIntelligenceUrl || '').replace(/\/+$/, '');
   private readonly chatBaseUrl = `${this.baseUrl}/api/v1/chat`;
-  private readonly defaultAppCode = this.envConfig.appCode || 'TH';
+  private readonly defaultAppCode = (environment as { appCode?: string }).appCode || 'TH';
+
   private readonly agentsBaseUrl = `${this.baseUrl}/api/v1/agents/${this.defaultAppCode.toLowerCase()}`;
 
   private buildJsonHeaders(): HttpHeaders {
