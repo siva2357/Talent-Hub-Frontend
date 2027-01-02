@@ -19,6 +19,7 @@ import {
   FeedbackSummaryResponseData,
   FinancialAdvisorResponseData,
   FreelancerFinancialReportData,
+  MeetingInsightsResponseData,
   ReportAnalyzerQueryOptions,
   ReportAnalyzerResponseData,
   SessionHistoryData,
@@ -415,6 +416,22 @@ export class AiIntelligenceService {
     return this.http.get<APIResponse<ReportAnalyzerResponseData>>(
       `${this.agentsBaseUrl}/report-analyzer/${encodeURIComponent(reportId)}`,
       { params }
+    );
+  }
+
+  // =========================================================
+  // Meeting Insights Agent (Video & Transcript AI Analysis)
+  // =========================================================
+
+  /**
+   * Generate AI Meeting Insights (summary, highlights, action items, interview evaluation)
+   * GET /api/v1/agents/th/meeting-insights/{session_id}
+   */
+  getMeetingInsights(
+    sessionId: string
+  ): Observable<APIResponse<MeetingInsightsResponseData>> {
+    return this.http.get<APIResponse<MeetingInsightsResponseData>>(
+      `${this.agentsBaseUrl}/meeting-insights/${encodeURIComponent(sessionId)}`
     );
   }
 

@@ -1,19 +1,597 @@
-<div class="meeting-page-placeholder p-4">
-  <div class="container py-4">
-    <h2 class="fw-bold mb-2">Meeting Room</h2>
-    <p class="text-muted mb-1">Meeting ID: <strong>{{ meetingId || 'N/A' }}</strong></p>
-    @if (contractTitle) {
-    <p class="text-muted mb-1">Contract: <strong>{{ contractTitle }}</strong></p>
-    }
-    @if (meetingTitle) {
-    <p class="text-muted mb-1">Session: <strong>{{ meetingTitle }}</strong></p>
-    }
-    @if (participantName) {
-    <p class="text-muted mb-3">Participant: <strong>{{ participantName }}</strong></p>
+<div class="dashboard-container position-relative">
+  <!-- Decorative background (Exact Talent-Hub Global Theme) -->
+  <div class="background-decorations" aria-hidden="true">
+    <div class="bg-shape top-left"></div>
+    <div class="bg-shape bottom-right"></div>
+    <div class="bg-shape right-shape"></div>
+
+    <div class="concentric-circles">
+      <div class="circle circle-1"></div>
+      <div class="circle circle-2"></div>
+      <div class="circle circle-3"></div>
+    </div>
+  </div>
+
+  <!-- Main Content Wrapper -->
+  <div class="dashboard-content position-relative z-1 mx-auto">
+
+    <!-- =====================================================
+         STAGE 1: PRE-JOIN LOBBY (LIVE CAMERA & MIC PREVIEW)
+         ===================================================== -->
+    @if (stage === 'lobby') {
+    <div class="lobby-section">
+      <!-- Top Bar -->
+      <header class="lobby-topbar d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+        <app-button variant="secondary" size="sm" label="Back to Meetings" (clicked)="leaveLobby()">
+          <i class="bi bi-arrow-left"></i>
+        </app-button>
+
+        <div class="d-flex align-items-center gap-2">
+          <span class="brand-dot"></span>
+          <span class="fw-bold text-dark" style="font-size: 0.95rem;">TalentHub Meet</span>
+        </div>
+
+        <app-badge [label]="meetingType" [variant]="meetingTypeBadgeVariant" appearance="subtle"
+          [icon]="meetingType === 'Interview' ? 'bi bi-person-video2' : (meetingType === 'Final Kickoff' ? 'bi bi-rocket-takeoff' : 'bi bi-kanban')"
+          [rounded]="true">
+        </app-badge>
+      </header>
+
+      <!-- 2-Column Glassmorphic Lobby Grid -->
+      <div class="lobby-grid">
+        <!-- Left: Live Camera Preview Glass Card -->
+        <section class="glass-card p-3 p-sm-4 d-flex flex-column gap-3">
+          <div class="preview-stage" [class.camera-off]="!isCameraOn || !hasLocalVideo">
+            <video #localLobbyVideo autoplay muted playsinline class="live-video-el mirror-video"
+              [class.d-none]="!isCameraOn || !hasLocalVideo">
+            </video>
+
+            @if (!isCameraOn || !hasLocalVideo) {
+            <div class="camera-off-state">
+              <div class="preview-avatar-ring is-muted">
+                <i class="bi bi-camera-video-off"></i>
+              </div>
+              <p class="preview-status-text mb-0">
+                {{ hasLocalVideo ? 'Camera is turned off' : 'No camera preview available' }}
+              </p>
+              <span class="preview-sub-hint">
+                {{ mediaError || ('Your initials will be shown to ' + participantName) }}
+              </span>
+            </div>
+            }
+
+            <!-- Overlay Tags -->
+            <div class="stage-overlay-pill is-top-left">
+              <i class="bi" [ngClass]="isMicOn ? 'bi-mic-fill text-success' : 'bi-mic-mute-fill text-danger'"></i>
+              <span>{{ currentUserName }} ({{ currentUserRole | titlecase }})</span>
+            </div>
+
+            <div class="stage-overlay-pill is-top-right">
+              <span class="live-dot-green"></span>
+              <span>Auto-Record · AI Notes Ready</span>
+            </div>
+
+            <!-- Floating Media Toggles -->
+            <div class="preview-controls">
+              <app-button [variant]="isMicOn ? 'dark' : 'danger'" size="md" [iconOnly]="true" class="rounded-circle"
+                (clicked)="toggleMic()">
+                <i class="bi" [ngClass]="isMicOn ? 'bi-mic-fill' : 'bi-mic-mute-fill'"></i>
+              </app-button>
+
+              <app-button [variant]="isCameraOn ? 'dark' : 'danger'" size="md" [iconOnly]="true" class="rounded-circle"
+                (clicked)="toggleCamera()">
+                <i class="bi" [ngClass]="isCameraOn ? 'bi-camera-video-fill' : 'bi-camera-video-off-fill'"></i>
+              </app-button>
+            </div>
+          </div>
+
+          <!-- Device Readiness Chips -->
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <app-chip [label]="'Mic: ' + (isMicOn && hasLocalAudio ? 'Live' : 'Muted')"
+              [variant]="isMicOn && hasLocalAudio ? 'success' : 'danger'" mode="subtle"
+              [icon]="isMicOn && hasLocalAudio ? 'bi bi-mic-fill' : 'bi bi-mic-mute-fill'">
+            </app-chip>
+
+            <app-chip [label]="'Camera: ' + (isCameraOn && hasLocalVideo ? 'On' : 'Off')"
+              [variant]="isCameraOn && hasLocalVideo ? 'success' : 'danger'" mode="subtle"
+              [icon]="isCameraOn && hasLocalVideo ? 'bi bi-camera-video-fill' : 'bi bi-camera-video-off-fill'">
+            </app-chip>
+
+            <app-chip [label]="isSpeechSupported ? 'AI Speech Notes: Ready' : 'AI Notes: Manual Mode'" variant="primary"
+              mode="subtle" icon="bi bi-stars">
+            </app-chip>
+          </div>
+        </section>
+
+        <!-- Right: Session Info & Join Card -->
+        <aside class="glass-card p-3 p-sm-4 d-flex flex-column">
+          <span class="info-eyebrow">Ready to join?</span>
+          <h1 class="fs-4 fw-bold text-dark mb-1">{{ meetingTitle }}</h1>
+          <p class="text-muted small mb-3">{{ contractTitle }}</p>
+
+          <!-- Participant Tile -->
+          <div class="participant-card d-flex align-items-center gap-3 p-3 rounded-3 mb-3">
+            <div class="participant-avatar">{{ getInitials(participantName) }}</div>
+            <div class="min-w-0 flex-grow-1">
+              <span class="meta-label d-block">
+                {{ meetingType === 'Interview' ? 'Interview with' : '1-on-1 Session with' }}
+              </span>
+              <div class="fw-bold text-dark text-truncate" style="font-size: 0.9rem;">
+                {{ participantName }}
+              </div>
+            </div>
+            <app-badge [label]="meetingType" [variant]="meetingTypeBadgeVariant" appearance="subtle" size="small"
+              [rounded]="true">
+            </app-badge>
+          </div>
+
+          <!-- Schedule Info -->
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <div class="meta-box p-2 p-sm-3 rounded-3 h-100">
+                <span class="meta-label d-block">Date</span>
+                <strong class="text-dark d-block mt-1" style="font-size: 0.84rem;">{{ formattedDate }}</strong>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="meta-box p-2 p-sm-3 rounded-3 h-100">
+                <span class="meta-label d-block">Scheduled Time</span>
+                <strong class="text-dark d-block mt-1" style="font-size: 0.84rem;">
+                  {{ meetingTime || 'Live Session' }}
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Unique Internal Session ID -->
+          <div class="room-id-row d-flex align-items-center justify-content-between gap-2 p-2 px-3 rounded-3 mb-4">
+            <div class="min-w-0">
+              <span class="meta-label d-block">Internal Session ID</span>
+              <code class="room-id-code text-truncate d-block">{{ sessionId }}</code>
+            </div>
+            <app-button variant="outline-secondary" size="xs" [label]="copiedRoomId ? 'Copied' : 'Copy'"
+              (clicked)="copyMeetingId()">
+              <i class="bi" [ngClass]="copiedRoomId ? 'bi-check2' : 'bi-copy'"></i>
+            </app-button>
+          </div>
+
+          <!-- Actions -->
+          <div class="mt-auto d-flex flex-column gap-2">
+            <app-button variant="ai" size="lg" label="Join 1-on-1 Meeting" [block]="true" (clicked)="joinMeeting()">
+              <i class="bi bi-camera-video-fill"></i>
+            </app-button>
+
+            <app-button variant="outline-secondary" size="md" label="Cancel & Go Back" [block]="true"
+              (clicked)="leaveLobby()">
+            </app-button>
+          </div>
+        </aside>
+      </div>
+    </div>
     }
 
-    <button type="button" class="btn btn-danger btn-sm" (click)="endMeeting()">
-      <i class="bi bi-telephone-x me-1"></i> End Meeting &amp; Return to Meetings
-    </button>
+    <!-- =====================================================
+         STAGE 2: ACTIVE 1-ON-1 WEBRTC ROOM + AI NOTES + RECORDING
+         ===================================================== -->
+    @else if (stage === 'in-call') {
+    <div class="call-room-wrapper d-flex flex-column gap-3">
+      <!-- Top Meeting Bar -->
+      <header
+        class="glass-card call-topbar px-3 px-sm-4 py-3 d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+          <span class="live-pulse-dot"></span>
+          <div class="min-w-0">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <h2 class="fs-6 fw-bold text-dark text-truncate mb-0">{{ meetingTitle }}</h2>
+              <app-badge [label]="meetingType" [variant]="meetingTypeBadgeVariant" appearance="subtle" size="small"
+                [rounded]="true"></app-badge>
+            </div>
+            <span class="text-muted text-truncate d-block" style="font-size: 0.74rem;">
+              {{ contractTitle }} · <span class="font-monospace">{{ sessionId }}</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          @if (isRecording) {
+          <app-badge label="REC · Cloud Sync" variant="danger" appearance="subtle" icon="bi bi-record-circle-fill"
+            [rounded]="true">
+          </app-badge>
+          }
+
+          <app-badge [label]="isSpeechListening ? 'AI Listening' : 'AI Notes (' + transcriptEntries.length + ')'"
+            [variant]="isSpeechListening ? 'purple' : 'secondary'" appearance="subtle" icon="bi bi-stars"
+            [rounded]="true">
+          </app-badge>
+
+          <app-badge [label]="isRemoteConnected ? 'Connected · 2/2' : 'Waiting for ' + participantName"
+            [variant]="isRemoteConnected ? 'success' : 'warning'" appearance="subtle"
+            [icon]="isRemoteConnected ? 'bi bi-wifi' : 'bi bi-hourglass-split'" [rounded]="true">
+          </app-badge>
+
+          <app-badge [label]="formattedElapsedTime" variant="primary" appearance="subtle" icon="bi bi-clock"
+            [rounded]="true">
+          </app-badge>
+        </div>
+      </header>
+
+      <!-- Main Call Workspace -->
+      <div class="call-body" [class.has-panel]="sidePanel !== 'none'">
+        <!-- Video Stage -->
+        <main class="glass-card video-stage-card p-3 d-flex flex-column gap-2">
+          @if (isScreenSharing) {
+          <div
+            class="screen-share-banner d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2 rounded-3">
+            <div class="d-flex align-items-center gap-2 text-primary fw-semibold small">
+              <i class="bi bi-display-fill"></i>
+              <span>You are presenting your screen to {{ participantName }}</span>
+            </div>
+            <app-button variant="danger" size="xs" label="Stop Presenting" (clicked)="toggleScreenShare()">
+            </app-button>
+          </div>
+          }
+
+          <!-- Remote Participant Primary Video Tile -->
+          <div class="video-canvas-wrapper position-relative flex-grow-1">
+            <div class="remote-video-tile">
+              <video #remoteVideo autoplay playsinline class="live-video-el"
+                [class.d-none]="!isRemoteConnected || !hasRemoteVideo || remoteCameraOff">
+              </video>
+
+              @if (!isRemoteConnected || !hasRemoteVideo || remoteCameraOff) {
+              <div class="remote-ambient-glow"></div>
+
+              <div class="remote-avatar-wrap">
+                <div class="remote-pulse-ring"></div>
+                <div class="remote-avatar">{{ getInitials(participantName) }}</div>
+              </div>
+
+              <h3 class="remote-name mb-1">{{ participantName }}</h3>
+              <span class="remote-status-sub">
+                {{ isRemoteConnected ? 'Connected · Camera off' : 'Waiting for participant to join session ' + sessionId
+                + '...' }}
+              </span>
+              }
+
+              <div class="tile-nametag">
+                <i class="bi"
+                  [ngClass]="isRemoteMuted ? 'bi-mic-mute-fill text-danger' : 'bi-mic-fill text-success'"></i>
+                <span>{{ participantName }}</span>
+              </div>
+            </div>
+
+            <!-- Local Self-View PiP Tile -->
+            <div class="self-pip-tile" [class.is-camera-off]="!isCameraOn && !isScreenSharing">
+              <video #localCallVideo autoplay muted playsinline class="live-video-el"
+                [class.mirror-video]="!isScreenSharing"
+                [class.d-none]="(!isCameraOn || !hasLocalVideo) && !isScreenSharing">
+              </video>
+
+              @if ((!isCameraOn || !hasLocalVideo) && !isScreenSharing) {
+              <div class="self-pip-avatar is-off">
+                <i class="bi bi-camera-video-off"></i>
+              </div>
+              }
+
+              <div class="tile-nametag is-compact">
+                <i class="bi" [ngClass]="isMicOn ? 'bi-mic-fill text-success' : 'bi-mic-mute-fill text-danger'"></i>
+                <span>You</span>
+              </div>
+            </div>
+          </div>
+
+          @if (interimSpeechText) {
+          <div class="live-caption-strip px-3 py-2 rounded-3 d-flex align-items-center gap-2">
+            <i class="bi bi-stars text-primary"></i>
+            <span class="small text-dark text-truncate"><strong>AI Capturing:</strong> {{ interimSpeechText }}</span>
+          </div>
+          }
+        </main>
+
+        <!-- Collapsible Side Drawer (Chat | AI Notes | Details) -->
+        @if (sidePanel !== 'none') {
+        <aside class="glass-card call-side-panel d-flex flex-column">
+          <div class="panel-header d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
+            <div class="d-flex gap-1">
+              <app-button [variant]="sidePanel === 'chat' ? 'primary' : 'light'" size="xs" label="Chat"
+                (clicked)="sidePanel = 'chat'">
+                <i class="bi bi-chat-dots"></i>
+              </app-button>
+              <app-button [variant]="sidePanel === 'notes' ? 'primary' : 'light'" size="xs" label="AI Notes"
+                (clicked)="sidePanel = 'notes'">
+                <i class="bi bi-stars"></i>
+              </app-button>
+              <app-button [variant]="sidePanel === 'info' ? 'primary' : 'light'" size="xs" label="Info"
+                (clicked)="sidePanel = 'info'">
+                <i class="bi bi-info-circle"></i>
+              </app-button>
+            </div>
+
+            <app-button variant="light" size="xs" [iconOnly]="true" (clicked)="sidePanel = 'none'">
+              <i class="bi bi-x-lg"></i>
+            </app-button>
+          </div>
+
+          <!-- Chat Tab -->
+          @if (sidePanel === 'chat') {
+          <div class="panel-chat-body d-flex flex-column flex-grow-1 min-h-0">
+            <div class="chat-messages-list flex-grow-1">
+              @for (msg of chatMessages; track msg.id) {
+              <div class="chat-bubble" [class.is-self]="msg.isSelf">
+                <div class="chat-bubble-meta">
+                  <strong>{{ msg.sender }}</strong>
+                  <span>{{ msg.time }}</span>
+                </div>
+                <p class="mb-0">{{ msg.text }}</p>
+              </div>
+              }
+            </div>
+
+            <form class="chat-input-bar d-flex align-items-center gap-2 p-3 border-top" (ngSubmit)="sendChatMessage()">
+              <input type="text" class="form-control form-control-sm chat-input" name="chatInput"
+                [(ngModel)]="chatInput" placeholder="Send a message..." />
+              <app-button type="submit" variant="ai" size="sm" [iconOnly]="true" [disabled]="!chatInput.trim()">
+                <i class="bi bi-send-fill"></i>
+              </app-button>
+            </form>
+          </div>
+          }
+
+          <!-- AI Notes / Speech Transcript Tab -->
+          @else if (sidePanel === 'notes') {
+          <div class="panel-chat-body d-flex flex-column flex-grow-1 min-h-0">
+            <div class="px-3 py-2 bg-light border-bottom d-flex align-items-center justify-content-between gap-2">
+              <span class="small fw-semibold text-dark">
+                <i class="bi bi-stars text-primary me-1"></i>Live AI Notetaker
+              </span>
+              @if (isSpeechSupported) {
+              <app-button [variant]="isSpeechListening ? 'danger' : 'outline-primary'" size="xs"
+                [label]="isSpeechListening ? 'Pause Mic Capture' : 'Start Mic Capture'"
+                (clicked)="toggleSpeechCapture()">
+              </app-button>
+              }
+            </div>
+
+            <div class="chat-messages-list flex-grow-1">
+              @for (note of transcriptEntries; track $index) {
+              <div class="chat-bubble">
+                <div class="chat-bubble-meta">
+                  <strong>{{ note.speaker }}</strong>
+                  <span>{{ note.timestamp }}</span>
+                </div>
+                <p class="mb-0">{{ note.text }}</p>
+              </div>
+              } @empty {
+              <div class="text-center text-muted small py-4">
+                <i class="bi bi-mic fs-4 d-block mb-2 opacity-50"></i>
+                Speak naturally or type key discussion points below — AI will include them in the post-meeting summary.
+              </div>
+              }
+            </div>
+
+            <form class="chat-input-bar d-flex align-items-center gap-2 p-3 border-top" (ngSubmit)="addManualNote()">
+              <input type="text" class="form-control form-control-sm chat-input" name="manualNoteInput"
+                [(ngModel)]="manualNoteInput" placeholder="Add a key point for AI summary..." />
+              <app-button type="submit" variant="ai" size="sm" [iconOnly]="true" [disabled]="!manualNoteInput.trim()">
+                <i class="bi bi-plus-lg"></i>
+              </app-button>
+            </form>
+          </div>
+          }
+
+          <!-- Details Tab -->
+          @else {
+          <div class="p-3 d-flex flex-column gap-3">
+            <div>
+              <span class="meta-label d-block">Meeting Type</span>
+              <strong class="text-dark small">{{ meetingType }}</strong>
+            </div>
+            <div>
+              <span class="meta-label d-block">Session</span>
+              <strong class="text-dark small">{{ meetingTitle }}</strong>
+            </div>
+            <div>
+              <span class="meta-label d-block">Contract</span>
+              <strong class="text-dark small">{{ contractTitle }}</strong>
+            </div>
+            <div>
+              <span class="meta-label d-block">Participant</span>
+              <strong class="text-dark small">{{ participantName }}</strong>
+            </div>
+            <div>
+              <span class="meta-label d-block mb-1">Internal Session ID</span>
+              <div class="d-flex align-items-center justify-content-between gap-2 p-2 rounded-3 bg-light border">
+                <code class="room-id-code text-truncate">{{ sessionId }}</code>
+                <app-button variant="outline-secondary" size="xs" [label]="copiedRoomId ? 'Copied' : 'Copy'"
+                  (clicked)="copyMeetingId()">
+                  <i class="bi" [ngClass]="copiedRoomId ? 'bi-check2' : 'bi-copy'"></i>
+                </app-button>
+              </div>
+            </div>
+          </div>
+          }
+        </aside>
+        }
+      </div>
+
+      <!-- Bottom Control Dock -->
+      <footer
+        class="glass-card call-controls-dock px-3 px-sm-4 py-3 d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div class="d-none d-lg-flex align-items-center">
+          <app-badge label="Encrypted 1-on-1 · Auto Recorded" variant="secondary" appearance="subtle"
+            icon="bi bi-shield-lock-fill" [rounded]="true"></app-badge>
+        </div>
+
+        <div class="d-flex align-items-center justify-content-center flex-wrap gap-2 mx-auto mx-lg-0">
+          <app-button [variant]="isMicOn ? 'secondary' : 'danger'" size="sm" [label]="isMicOn ? 'Mute' : 'Unmute'"
+            (clicked)="toggleMic()">
+            <i class="bi" [ngClass]="isMicOn ? 'bi-mic-fill' : 'bi-mic-mute-fill'"></i>
+          </app-button>
+
+          <app-button [variant]="isCameraOn ? 'secondary' : 'danger'" size="sm"
+            [label]="isCameraOn ? 'Stop Video' : 'Start Video'" (clicked)="toggleCamera()">
+            <i class="bi" [ngClass]="isCameraOn ? 'bi-camera-video-fill' : 'bi-camera-video-off-fill'"></i>
+          </app-button>
+
+          <app-button [variant]="isScreenSharing ? 'ai' : 'secondary'" size="sm"
+            [label]="isScreenSharing ? 'Presenting' : 'Share Screen'" (clicked)="toggleScreenShare()">
+            <i class="bi bi-display"></i>
+          </app-button>
+
+          <app-button [variant]="sidePanel === 'notes' ? 'ai' : 'secondary'" size="sm" label="AI Notes"
+            (clicked)="toggleSidePanel('notes')">
+            <i class="bi bi-stars"></i>
+          </app-button>
+
+          <app-button [variant]="sidePanel === 'chat' ? 'primary' : 'secondary'" size="sm" label="Chat"
+            (clicked)="toggleSidePanel('chat')">
+            <i class="bi bi-chat-dots-fill"></i>
+          </app-button>
+
+          <app-button [variant]="sidePanel === 'info' ? 'primary' : 'secondary'" size="sm" label="Info"
+            (clicked)="toggleSidePanel('info')">
+            <i class="bi bi-info-circle-fill"></i>
+          </app-button>
+
+          <app-button variant="danger" size="sm" label="End Call" (clicked)="endMeeting()">
+            <i class="bi bi-telephone-x-fill"></i>
+          </app-button>
+        </div>
+
+        <div class="d-none d-lg-flex" style="min-width: 120px;"></div>
+      </footer>
+    </div>
+    }
+
+    <!-- =====================================================
+         STAGE 3: POST-MEETING AI SUMMARY & GCP RECORDING
+         ===================================================== -->
+    @else {
+    <div class="summary-section mx-auto" style="max-width: 980px;">
+      <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <app-badge [label]="meetingType" [variant]="meetingTypeBadgeVariant" appearance="subtle"
+              [rounded]="true"></app-badge>
+            <app-badge label="Session Completed" variant="success" appearance="subtle" icon="bi bi-check-circle-fill"
+              [rounded]="true"></app-badge>
+            <code class="room-id-code">{{ sessionId }}</code>
+          </div>
+          <h1 class="fs-4 fw-bold text-dark mb-0">{{ meetingTitle }}</h1>
+          <p class="text-muted small mb-0">{{ contractTitle }} · with {{ participantName }} · Duration {{
+            formattedElapsedTime }}</p>
+        </div>
+
+        <app-button variant="ai" size="md" label="Back to Meetings" (clicked)="backToMeetings()">
+          <i class="bi bi-arrow-left"></i>
+        </app-button>
+      </header>
+
+      <!-- Cloud Upload Progress Banner -->
+      @if (isUploadingRecording) {
+      <div class="glass-card p-4 mb-4 d-flex align-items-center gap-3">
+        <div class="spinner-border text-primary flex-shrink-0" role="status"></div>
+        <div>
+          <h2 class="fs-6 fw-bold text-dark mb-1">Uploading Meeting Recording to Google Cloud Storage...</h2>
+          <p class="text-muted small mb-0">
+            Saving video to <code>admin-collection/meetings/{{ sessionId }}</code> and sharing playback URL with Client,
+            Freelancer &amp; Admin.
+          </p>
+        </div>
+      </div>
+      } @else if (uploadError) {
+      <div class="alert alert-warning rounded-4 mb-4 small d-flex align-items-center gap-2">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>{{ uploadError }}</span>
+      </div>
+      }
+
+      <div class="row g-4">
+        <!-- Left: Static AI Meeting Summary Card -->
+        <div class="col-12 col-lg-7">
+          <div class="glass-card p-4 h-100">
+            <div class="d-flex align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-stars text-primary fs-5"></i>
+                <h2 class="fs-6 fw-bold text-dark mb-0">{{ aiSummary?.headline || 'AI Meeting Summary' }}</h2>
+              </div>
+              <app-badge label="Static Preview · AI Ready" variant="purple" appearance="subtle" size="small"
+                [rounded]="true"></app-badge>
+            </div>
+
+            <p class="small text-secondary mb-3">{{ aiSummary?.overview }}</p>
+
+            <div class="mb-3">
+              <span class="meta-label d-block mb-2">Key Discussion Notes Captured</span>
+              <ul class="small text-dark ps-3 mb-0 d-flex flex-column gap-1">
+                @for (pt of (aiSummary?.keyPoints || []); track $index) {
+                <li>{{ pt }}</li>
+                }
+              </ul>
+            </div>
+
+            <div>
+              <span class="meta-label d-block mb-2">Recommended Action Items</span>
+              <ul class="small text-dark ps-3 mb-0 d-flex flex-column gap-1">
+                @for (act of (aiSummary?.actionItems || []); track $index) {
+                <li>{{ act }}</li>
+                }
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Uploaded GCP Cloud Recording Preview Card -->
+        <div class="col-12 col-lg-5">
+          <div class="glass-card p-4 h-100 d-flex flex-column gap-3">
+            <div class="d-flex align-items-center justify-content-between pb-2 border-bottom">
+              <h2 class="fs-6 fw-bold text-dark mb-0">
+                <i class="bi bi-cloud-check-fill text-success me-2"></i>Meeting Recording
+              </h2>
+              <app-badge
+                [label]="completedRecordingUrl ? 'Saved in GCP' : (isUploadingRecording ? 'Uploading' : 'Local Preview')"
+                [variant]="completedRecordingUrl ? 'success' : 'info'" appearance="subtle" size="small"
+                [rounded]="true">
+              </app-badge>
+            </div>
+
+            @if (completedRecordingUrl || localPreviewBlobUrl) {
+            <div class="rounded-4 overflow-hidden bg-dark">
+              <video controls playsinline class="w-100 d-block" style="max-height: 240px;"
+                [src]="completedRecordingUrl || localPreviewBlobUrl">
+              </video>
+            </div>
+            } @else {
+            <div class="p-4 rounded-3 bg-light text-center text-muted small">
+              <i class="bi bi-camera-video-off fs-3 d-block mb-2 opacity-50"></i>
+              No recording video captured for this session.
+            </div>
+            }
+
+            @if (completedRecordingUrl) {
+            <div class="p-2 px-3 rounded-3 bg-light border d-flex align-items-center justify-content-between gap-2">
+              <span class="font-monospace text-muted text-truncate small">{{ completedRecordingUrl }}</span>
+              <app-button variant="outline-secondary" size="xs" label="Copy" (clicked)="copyRecordingUrl()">
+                <i class="bi bi-clipboard"></i>
+              </app-button>
+            </div>
+            <p class="text-muted mb-0" style="font-size: 0.72rem;">
+              This recording URL is now available in <strong>Your Meetings</strong> for both Client &amp; Freelancer,
+              and archived under Admin <strong>Documents → Meeting Recordings</strong>.
+            </p>
+            }
+
+            <div class="mt-auto">
+              <app-button variant="primary" size="md" label="Return to Meetings Dashboard" [block]="true"
+                (clicked)="backToMeetings()">
+                <i class="bi bi-calendar-check"></i>
+              </app-button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    }
+
   </div>
 </div>

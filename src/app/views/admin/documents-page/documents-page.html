@@ -22,12 +22,38 @@
       </div>
 
       <div class="d-flex align-items-center gap-2 flex-wrap">
-        <app-button variant="outline-ai" size="sm" label="Refresh" [disabled]="isLoading" (clicked)="loadDocuments()">
+        <div class="admin-doc-tabs">
+          <button
+            type="button"
+            class="admin-doc-tab"
+            [class.active]="activeSection === 'faq'"
+            (click)="activeSection = 'faq'">
+            <i class="bi bi-file-earmark-richtext"></i>
+            <span>FAQ Documents</span>
+          </button>
+          <button
+            type="button"
+            class="admin-doc-tab"
+            [class.active]="activeSection === 'meetings'"
+            (click)="activeSection = 'meetings'">
+            <i class="bi bi-camera-video-fill"></i>
+            <span>Meeting Recordings</span>
+            <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill ms-1">{{ recordedMeetingsCount }}</span>
+          </button>
+        </div>
+
+        <app-button
+          variant="outline-ai"
+          size="sm"
+          label="Refresh"
+          [disabled]="activeSection === 'faq' ? isLoading : isLoadingRecordings"
+          (clicked)="activeSection === 'faq' ? loadDocuments() : loadMeetingRecordings()">
           <i class="bi bi-arrow-clockwise"></i>
         </app-button>
       </div>
     </div>
 
+    @if (activeSection === 'faq') {
     <!-- Main 2-Column Layout -->
     <div class="row g-4 align-items-start">
 
@@ -251,5 +277,153 @@
       </div>
 
     </div>
+    } @else {
+    <!-- Admin Cloud Storage Folder: admin-collection/meetings/ -->
+    <div class="glass-card rounded-4 p-3 p-sm-4 bg-white border">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
+        <div>
+          <h2 class="fs-6 fw-bold text-dark mb-0">
+            <i class="bi bi-folder2-open text-primary me-2"></i>Cloud Storage · <code>admin-collection/meetings/</code>
+          </h2>
+          <span class="text-muted" style="font-size: 0.76rem;">
+            All recorded Interview, Daily Scrum &amp; Final Kickoff sessions archived for Admin audit and shared with participants
+          </span>
+        </div>
+        <span class="badge bg-light text-dark border rounded-pill px-3 py-2 fw-semibold" style="font-size: 0.74rem;">
+          {{ recordedMeetingsCount }} Recording(s) · {{ meetingRecordings.length }} Total Session(s)
+        </span>
+      </div>
+
+      @if (isLoadingRecordings) {
+        <div class="text-center py-5 text-muted small">
+          <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+          Fetching meeting recordings from Cloud Storage...
+        </div>
+      } @else if (meetingRecordings.length === 0) {
+        <div class="text-center py-5 px-3 border rounded-4 bg-light bg-opacity-50">
+          <i class="bi bi-camera-video-off fs-2 text-muted opacity-50 d-block mb-2"></i>
+          <h3 class="fs-6 fw-bold text-dark mb-1">No Meeting Sessions Yet</h3>
+          <p class="text-muted small mb-0">
+            Completed 1-on-1 meetings and their Cloud recordings will appear here automatically.
+          </p>
+        </div>
+      } @else {
+        <div class="row g-3">
+          @for (meet of meetingRecordings; track meet._id) {
+          <div class="col-12 col-lg-6">
+            <div class="doc-item-card border rounded-4 p-3 bg-white h-100 d-flex flex-column">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                <div class="min-w-0">
+                  <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                    <app-badge [label]="meet.meetingType || 'Meeting'" variant="primary" appearance="subtle" size="small" [rounded]="true"></app-badge>
+                    <app-badge
+                      [label]="meet.interview.status"
+                      [variant]="meet.interview.status === 'completed' ? 'success' : 'info'"
+                      appearance="subtle"
+                      size="small"
+                      [rounded]="true">
+                    </app-badge>
+                    @if (meet.sessionId) {
+                      <span class="font-monospace text-muted" style="font-size: 0.7rem;">#{{ meet.sessionId }}</span>
+                    }
+                  </div>
+                  <h3 class="fs-6 fw-bold text-dark mb-0 text-truncate">{{ meet.interview.title }}</h3>
+                  <span class="text-muted d-block text-truncate" style="font-size: 0.74rem;">
+                    {{ meet.contractTitle }}
+                  </span>
+                </div>
+                @if (meet.durationSeconds) {
+                  <span class="badge bg-light text-dark border flex-shrink-0" style="font-size: 0.7rem;">
+                    <i class="bi bi-clock me-1"></i>{{ formatDuration(meet.durationSeconds) }}
+                  </span>
+                }
+              </div>
+
+              <div class="d-flex flex-wrap gap-3 small text-secondary mb-2" style="font-size: 0.76rem;">
+                <span><strong>Client:</strong> {{ meet.client?.name || 'Client' }}</span>
+                <span><strong>Freelancer:</strong> {{ meet.freelancer?.name || 'Freelancer' }}</span>
+              </div>
+
+              @if (meet.recordingUrl || meet.interview.recordingUrl) {
+                <div class="doc-url-strip p-2 px-3 rounded-3 mt-1 mb-3 d-flex align-items-center justify-content-between gap-2">
+                  <span class="text-muted text-truncate font-monospace" style="font-size: 0.72rem;"
+                    [title]="meet.recordingUrl || meet.interview.recordingUrl">
+                    {{ meet.recordingUrl || meet.interview.recordingUrl }}
+                  </span>
+                  <button type="button" class="btn btn-sm btn-link text-primary p-0 text-decoration-none flex-shrink-0 fw-semibold"
+                    style="font-size: 0.72rem;"
+                    (click)="copyUrl((meet.recordingUrl || meet.interview.recordingUrl)!, 'Recording URL')">
+                    <i class="bi bi-clipboard me-1"></i>Copy
+                  </button>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 mt-auto">
+                  <span class="text-muted me-auto" style="font-size: 0.7rem;">
+                    {{ formatFileSize(meet.recordingSizeBytes) }}
+                  </span>
+                  <app-button variant="outline-primary" size="xs" label="Watch Recording" (clicked)="openAdminRecording(meet)">
+                    <i class="bi bi-play-circle-fill"></i>
+                  </app-button>
+                  <a [href]="meet.recordingUrl || meet.interview.recordingUrl" target="_blank" rel="noopener noreferrer"
+                    class="btn btn-sm btn-light border rounded-3 px-2 py-1 fw-semibold text-dark d-inline-flex align-items-center gap-1"
+                    style="font-size: 0.74rem;">
+                    <i class="bi bi-box-arrow-up-right"></i> Open
+                  </a>
+                </div>
+              } @else {
+                <div class="p-2 px-3 rounded-3 bg-light text-muted small mt-auto">
+                  <i class="bi bi-hourglass-split me-1"></i>Recording will appear once this session completes.
+                </div>
+              }
+            </div>
+          </div>
+          }
+        </div>
+      }
+    </div>
+    }
   </div>
 </div>
+
+@if (selectedAdminRecording) {
+<div class="admin-recording-backdrop" (click)="closeAdminRecording()">
+  <div class="admin-recording-modal glass-card rounded-4 p-4 bg-white border" (click)="$event.stopPropagation()">
+    <div class="d-flex align-items-start justify-content-between gap-2 pb-3 mb-3 border-bottom">
+      <div class="min-w-0">
+        <span class="font-monospace small text-primary d-block">#{{ selectedAdminRecording.sessionId }} · {{ selectedAdminRecording.meetingType }}</span>
+        <h3 class="fs-5 fw-bold text-dark mb-0 text-truncate">{{ selectedAdminRecording.interview.title }}</h3>
+        <span class="text-muted small">
+          {{ selectedAdminRecording.client?.name }} &amp; {{ selectedAdminRecording.freelancer?.name }}
+        </span>
+      </div>
+      <button type="button" class="btn-close" (click)="closeAdminRecording()"></button>
+    </div>
+
+    <div class="rounded-4 overflow-hidden bg-dark mb-3">
+      <video
+        controls
+        playsinline
+        class="w-100 d-block"
+        style="max-height: 380px;"
+        [src]="selectedAdminRecording.recordingUrl || selectedAdminRecording.interview.recordingUrl">
+      </video>
+    </div>
+
+    @if (selectedAdminRecording.aiSummary) {
+    <div class="p-3 rounded-3 bg-light border">
+      <div class="fw-bold text-primary small mb-1">
+        <i class="bi bi-stars me-1"></i>{{ selectedAdminRecording.aiSummary.headline }}
+      </div>
+      <p class="small text-secondary mb-2">{{ selectedAdminRecording.aiSummary.overview }}</p>
+      @if (selectedAdminRecording.aiSummary.keyPoints.length) {
+        <ul class="small text-secondary mb-0 ps-3">
+          @for (pt of selectedAdminRecording.aiSummary.keyPoints; track pt) {
+            <li>{{ pt }}</li>
+          }
+        </ul>
+      }
+    </div>
+    }
+  </div>
+</div>
+}

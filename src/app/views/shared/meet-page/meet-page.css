@@ -55,7 +55,7 @@
 
 /* Top left glow */
 
-.top-left {
+.background-decorations .top-left {
   width: 500px;
   height: 500px;
 
@@ -71,7 +71,7 @@
 
 /* Bottom right glow */
 
-.bottom-right {
+.background-decorations .bottom-right {
   width: 600px;
   height: 600px;
 
@@ -87,7 +87,7 @@
 
 /* Right blue glow */
 
-.right-shape {
+.background-decorations .right-shape {
   width: 400px;
   height: 400px;
 
@@ -168,7 +168,25 @@
    ========================================================= */
 
 .page-header {
-  margin-bottom: 28px;
+  margin-bottom: 24px;
+}
+
+.header-intro {
+  flex: 1 1 260px;
+  max-width: 460px;
+  min-width: 0;
+}
+
+.header-actions {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+@media (max-width: 991.98px) {
+  .header-actions {
+    width: 100%;
+    margin-left: 0;
+  }
 }
 
 .page-header h1 {
@@ -202,7 +220,8 @@
   background: #ffffff;
   border: 1px solid rgba(74, 58, 255, 0.14);
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .meet-tab-btn {
@@ -216,6 +235,7 @@
   color: #64748b;
   font-size: 0.84rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -249,6 +269,11 @@
 /* =========================================================
    MEETINGS GRID
    ========================================================= */
+
+.meetings-section-bar {
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+}
 
 .meetings-grid {
   --bs-gutter-x: 1.5rem;
@@ -303,7 +328,7 @@
   color: #6c757d;
 }
 
-.empty-state i {
+.empty-state > .empty-state-icon {
   margin-bottom: 16px;
 
   font-size: 3rem;
@@ -433,6 +458,50 @@
     0 4px 15px rgba(0, 0, 0, 0.05);
 
   border-radius: 20px !important;
+}
+
+/* Modals for Schedule Meeting & Recording Player */
+.meet-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1060;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.meet-modal-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.meet-modal-card.meet-modal-lg {
+  max-width: 760px;
+}
+
+.type-choice-btn {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  transition: all 0.18s ease;
+}
+
+.type-choice-btn:hover {
+  border-color: rgba(74, 58, 255, 0.4);
+  background: rgba(74, 58, 255, 0.04);
+}
+
+.type-choice-btn.active {
+  background: rgba(74, 58, 255, 0.08);
+  border-color: #4a3aff;
+  color: #4a3aff;
+  box-shadow: 0 4px 12px -4px rgba(74, 58, 255, 0.25);
 }
 
 
@@ -604,7 +673,7 @@
     padding: 30px 16px;
   }
 
-  .empty-state i {
+  .empty-state > .empty-state-icon {
     font-size: 2.5rem;
   }
 
@@ -692,7 +761,7 @@
     padding: 24px 12px;
   }
 
-  .empty-state i {
+  .empty-state > .empty-state-icon {
     font-size: 2.25rem;
   }
 

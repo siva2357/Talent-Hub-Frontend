@@ -31,6 +31,22 @@
       </app-badge>
     </div>
 
+    <!-- Meeting Type & Unique Session Tag -->
+    <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+      <app-badge
+        [label]="meetingTypeLabel"
+        [variant]="meetingTypeVariant"
+        appearance="subtle"
+        size="small"
+        [rounded]="true">
+      </app-badge>
+      @if (sessionId) {
+        <span class="session-id-pill font-monospace" [title]="'Internal Session ID: ' + sessionId">
+          <i class="bi bi-hash"></i>{{ sessionId }}
+        </span>
+      }
+    </div>
+
     <!-- Person Info -->
     @if (interview.otherUser.name) {
       <div class="meet-person d-flex align-items-center gap-2 px-2.5 py-1.5 rounded-3">
@@ -87,15 +103,27 @@
 
     <!-- Footer Action -->
     <div class="d-flex align-items-center justify-content-between gap-2 pt-2 border-top mt-auto flex-wrap">
-      @if (showAiAnalysis) {
-        <app-button
-          variant="outline-ai"
-          label="AI Analysis"
-          size="sm"
-          (clicked)="onViewAnalysis()">
-          <i class="bi bi-stars"></i>
-        </app-button>
-      }
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        @if (showAiAnalysis && (isCompleted || hasRecording)) {
+          <app-button
+            variant="outline-ai"
+            label="AI Analysis"
+            size="sm"
+            (clicked)="onViewAnalysis()">
+            <i class="bi bi-stars"></i>
+          </app-button>
+        }
+
+        @if (hasRecording) {
+          <app-button
+            variant="outline-primary"
+            label="Recording"
+            size="sm"
+            (clicked)="onWatchRecording()">
+            <i class="bi bi-play-circle-fill"></i>
+          </app-button>
+        }
+      </div>
 
       <div class="ms-auto">
         @if (isCompleted) {
