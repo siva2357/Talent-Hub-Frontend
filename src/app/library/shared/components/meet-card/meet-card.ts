@@ -119,13 +119,6 @@ export class MeetCard {
    */
 
   onJoin(): void {
-    const link = this.interview?.interview?.link?.trim();
-    if (!link) {
-      return;
-    }
-
-    const targetUrl = link.startsWith('http') ? link : `https://${link}`;
-    window.open(targetUrl, '_blank', 'noopener,noreferrer');
     this.join.emit(this.interview);
   }
 

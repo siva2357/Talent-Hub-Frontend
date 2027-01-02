@@ -115,7 +115,17 @@ export class MeetPage implements OnInit {
   }
 
   onJoin(meeting: MeetCardData): void {
-    console.log('Join meeting:', meeting);
+    this.router.navigate(['/meeting-page', meeting._id || 'room'], {
+      queryParams: {
+        mode: this.activeTab,
+        title: meeting.contractTitle || '',
+        meetingTitle: meeting.interview?.title || '',
+        participant: meeting.otherUser?.name || '',
+        date: meeting.interview?.date || '',
+        time: meeting.interview?.time || ''
+      },
+      state: { meeting }
+    });
   }
 
   onViewAnalysis(meeting: MeetCardData): void {

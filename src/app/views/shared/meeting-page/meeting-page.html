@@ -1,0 +1,19 @@
+<div class="meeting-page-placeholder p-4">
+  <div class="container py-4">
+    <h2 class="fw-bold mb-2">Meeting Room</h2>
+    <p class="text-muted mb-1">Meeting ID: <strong>{{ meetingId || 'N/A' }}</strong></p>
+    @if (contractTitle) {
+    <p class="text-muted mb-1">Contract: <strong>{{ contractTitle }}</strong></p>
+    }
+    @if (meetingTitle) {
+    <p class="text-muted mb-1">Session: <strong>{{ meetingTitle }}</strong></p>
+    }
+    @if (participantName) {
+    <p class="text-muted mb-3">Participant: <strong>{{ participantName }}</strong></p>
+    }
+
+    <button type="button" class="btn btn-danger btn-sm" (click)="endMeeting()">
+      <i class="bi bi-telephone-x me-1"></i> End Meeting &amp; Return to Meetings
+    </button>
+  </div>
+</div>

@@ -11,6 +11,7 @@ import { Profile } from '../shared/profile/profile';
 import { AccountSettings } from '../shared/account-settings/account-settings';
 import { ContactSupport } from '../shared/contact-support/contact-support';
 import { MeetPage } from '../shared/meet-page/meet-page';
+import { MeetingPage } from '../shared/meeting-page/meeting-page';
 import { ChatPage } from '../shared/chat-page/chat-page';
 
 import { CreateContract } from './create-contract/create-contract';
@@ -42,6 +43,8 @@ export const CLIENT_ROUTES: Routes = [
   { path: 'phase-details/:id', component: PhaseDetails },
   { path: 'transaction-history', component: TransactionHistory },
   { path: 'meet-page', component: MeetPage },
+  { path: 'meeting-page', component: MeetingPage },
+  { path: 'meeting-page/:id', component: MeetingPage },
   { path: 'meeting-analysis-report', component: MeetingAnalysisReport },
   { path: 'meeting-analysis-report/:id', component: MeetingAnalysisReport },
   { path: 'chat-page', component: ChatPage },

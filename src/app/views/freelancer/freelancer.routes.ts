@@ -14,6 +14,7 @@ import { Profile } from '../shared/profile/profile';
 import { AccountSettings } from '../shared/account-settings/account-settings';
 import { ContactSupport } from '../shared/contact-support/contact-support';
 import { MeetPage } from '../shared/meet-page/meet-page';
+import { MeetingPage } from '../shared/meeting-page/meeting-page';
 import { ChatPage } from '../shared/chat-page/chat-page';
 
 import { CreatePortfolio } from './create-portfolio/create-portfolio';
@@ -43,5 +44,7 @@ export const FREELANCER_ROUTES: Routes = [
   { path: 'view-contract-offer/:id', component: ViewContractOffer },
   { path: 'legal-contract-acceptance/:id', component: LegalContractAcceptance },
   { path: 'meet-page', component: MeetPage },
+  { path: 'meeting-page', component: MeetingPage },
+  { path: 'meeting-page/:id', component: MeetingPage },
   { path: 'chat-page', component: ChatPage }
 ];
